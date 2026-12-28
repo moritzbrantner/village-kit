@@ -12,7 +12,7 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@moritzbrantner/asset-kit-core": "git+https://github.com/moritzbrantner/asset-kit-core.git#20377d1b14865b18718d5adf17a175d6cab1c004",
+    "@moritzbrantner/asset-kit-core": "git+https://github.com/moritzbrantner/asset-kit-core.git#0d771f1b9fc0f39d2d09218d8b566baba3efcf62",
     "polygon-clipping": "^0.15.7",
     "three": "0.188.0"
   },

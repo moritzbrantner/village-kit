@@ -189,7 +189,11 @@ function boulders(d: Dressing, b: Batch, w: Wall) {
 }
 /** Dressed stones at the corners and round the openings, long and short in turn. */
 function stones(d: Dressing, b: Batch, w: Wall) {
-  if (!b.detail) return;
+  if (!b.detail) {
+    for (const end of [0, 1] as const) { if (corner(d.layout, w, end) !== "out") continue; const u0 = end ? w.length - 0.4 : -0.02, u1 = end ? w.length + 0.02 : 0.4, top = topAt(w, end ? w.length - 0.2 : 0.2); b.panel("block", [[u0, w.y0 - 0.1], [u1, w.y0 - 0.1], [u1, top], [u0, top]].map(([u, v]) => onWall(w, u, v, 0.022)), alongOf(w), [0, 1, 0], [0.9, 0.88, 0.84]); }
+    for (const o of w.openings) { const x0 = o.u - o.wide / 2, x1 = o.u + o.wide / 2, z = 0.022; for (const [a0, a1, v0, v1] of [[x0 - 0.18, x0, o.low, o.high], [x1, x1 + 0.18, o.low, o.high], [x0 - 0.18, x1 + 0.18, o.high, o.high + 0.2]]) if (o.arch < 0.3) b.panel("block", [[a0, v0], [a1, v0], [a1, v1], [a0, v1]].map(([u, v]) => onWall(w, u, v, z)), alongOf(w), [0, 1, 0], [0.9, 0.88, 0.84]); }
+    return;
+  }
   const l = d.layout, a = alongOf(w), r = b.random, up: V3 = [0, 1, 0], out = 0.022, light = (): Tint => { const k = 0.8 + 0.24 * r(); return [k, k * 0.98, k * 0.94]; };
   for (const end of [0, 1] as const) {
     if (corner(l, w, end) !== "out") continue;
@@ -331,7 +335,14 @@ function window(d: Dressing, b: Batch, w: Wall, o: Opening) {
     const n = vec.unit(vec.add(vec.add(out, a, (r() - 0.5) * 0.14), up, (r() - 0.5) * 0.14)), k = 0.75 + 0.5 * r();
     b.face("glass", pane.map(([u, v]) => onWall(w, u, v, set - 0.03)), pane.map(([u, v]) => [(u - x0) / o.wide, (v - o.low) / (o.high - o.low)] as const), [k, k, k], n, lit);
   }
-  if (!b.detail) return;
+  const outside = o.room !== "loft" && o.low - w.y0 <= 1.5;
+  if (!b.detail) {
+    // From afar a window is its glass, one bar each way and the colour of its shutters.
+    const strip = (u0: number, u1: number, v0: number, v1: number, z: number, role: Role, c: Tint) => b.panel(role, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => onWall(w, u, v, z)), a, up, c);
+    if (style.build !== "frame") { strip(o.u - 0.06, o.u + 0.06, o.low, o.high - 0.02, set, wood, tint); strip(x0, x1, o.low + (o.high - o.low) * 0.58, o.low + (o.high - o.low) * 0.58 + 0.08, set, wood, tint); if (style.build === "log") { strip(x0 - 0.12, x0 + 0.01, o.low - 0.09, o.high + 0.13, 0.07, "paint", d.paint); strip(x1 - 0.01, x1 + 0.12, o.low - 0.09, o.high + 0.13, 0.07, "paint", d.paint); strip(x0, x1, o.high, o.high + 0.13, 0.07, "paint", d.paint); strip(x0, x1, o.low - 0.09, o.low, 0.07, "paint", d.paint); } }
+    if (outside) shutters(d, b, w, o);
+    return;
+  }
   const at = (u: number, v: number, z = set) => onWall(w, u, v, z), bar = (p: V3, q: V3, wide: number, deep: number, role: Role = wood, c: Tint = tint) => b.beam(role, p, q, deep, wide, { up: Math.abs(q[1] - p[1]) > 0.5 * vec.length(vec.sub(q, p)) ? a : up, tint: c, bevel: fine ? 0.008 : 0 });
   ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], n: Point = [-(q[1] - p[1]), q[0] - p[0]], s = Math.hypot(...n), e = 0.03; bar(at(p[0] + (n[0] / s) * e, p[1] + (n[1] / s) * e), at(q[0] + (n[0] / s) * e, q[1] + (n[1] / s) * e), 0.065, 0.08); });
   for (let i = 1; i < leaves; i++) { const u = x0 + (o.wide * i) / leaves; bar(at(u, o.low), at(u, headAt(o, u) - 0.02), 0.075, 0.09); }
@@ -342,7 +353,7 @@ function window(d: Dressing, b: Batch, w: Wall, o: Opening) {
     for (let j = 1; j < ny; j++) { const v = o.low + ((o.high - o.low) * j) / ny; if (v > o.high - o.arch - 0.03) continue; bar(at(x0, v, set - 0.02), at(x1, v, set - 0.02), thin, 0.02, role, c); }
   }
   if (style.build === "log") surround(d, b, w, o);
-  if (o.room === "loft" || o.low - w.y0 > 1.5) return;
+  if (!outside) return;
   shutters(d, b, w, o);
   // Boxes with flowers under some of the windows to the street.
   if (w.out[1] > 0.5 && d.wear < 0.75 && noise3(o.u * 3.7, w.y0, d.seed * 0.71, 71) > 0.56) flowers(b, w, o, d);
@@ -366,6 +377,7 @@ function shutters(d: Dressing, b: Batch, w: Wall, o: Opening) {
   for (const s of [-1, 1]) {
     if (d.wear > 0.7 && r() < (d.wear - 0.7) * 0.9) continue;
     const tilt = (r() - 0.5) * 0.02 + (r() < d.wear * 0.25 ? s * 0.09 * d.wear : 0), x = vec.unit(vec.add(a, up, tilt)), y = vec.cross(outOfWall(w), x), c = vec.add(onWall(w, o.u + s * (half + wide / 2 + 0.03), (o.low + high) / 2, z), outOfWall(w), 0.004), tone = times(d.paint, 0.92 + 0.12 * r()), n = b.detail > 1 ? 3 : 1;
+    if (!b.detail) { const q = (i: number, j: number) => vec.add(vec.add(vec.add(c, x, (i * wide) / 2), y, (j * h) / 2), outOfWall(w), 0.015); b.panel("paint", [q(-1, -1), q(1, -1), q(1, 1), q(-1, 1)], a, up, tone); continue; }
     for (let i = 0; i < n; i++) b.block("paint", vec.add(c, x, ((i + 0.5) / n - 0.5) * wide), [wide / n - (n > 1 ? 0.006 : 0), h - 0.02, 0.03], x, y, { tint: times(tone, 0.94 + 0.1 * r()), bevel: 0.006 });
     if (b.detail > 1) for (const e of [-0.32, 0.32]) { b.block("paint", vec.add(vec.add(c, y, e * h), outOfWall(w), 0.024), [wide - 0.04, 0.08, 0.022], x, y, { tint: times(tone, 0.9), bevel: 0.006 }); b.block("iron", vec.add(vec.add(vec.add(c, y, e * h), outOfWall(w), 0.038), x, -s * wide * 0.2), [wide * 0.6, 0.028, 0.008], x, y, { bevel: 0 }); }
   }

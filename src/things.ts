@@ -118,28 +118,53 @@ export function signBoard(b: Batch, kind: SignKind, tint: Tint) {
     else for (let i = 0; i < 9; i++) { const a = -0.5 + (i / 8) * (Math.PI + 1); b.block("iron", [x, y + 0.01 + Math.sin(a) * 0.13, Math.cos(a) * 0.12], [0.02, 0.055, 0.055], [1, 0, 0], UP, { tint: [1.6, 1.6, 1.6] }); }
   }
 }
-export type Line = { from: V3; to: V3; cloths: (Cloth & { at: number; tint: Tint })[] };
+/** What a piece of washing is cut like: parts of its cloth, as [left, right, top, bottom] in shares of its size. */
+export const cuts = {
+  sheet: [[0, 1, 0, 1]], towel: [[0, 1, 0, 1]],
+  shirt: [[0, 1, 0, 0.13], [0.03, 0.97, 0.13, 0.26], [0.06, 0.24, 0.26, 0.4], [0.76, 0.94, 0.26, 0.4], [0.24, 0.76, 0.26, 1]],
+  trousers: [[0, 1, 0, 0.34], [0, 0.47, 0.34, 1], [0.53, 1, 0.34, 1]],
+  smock: [[0.3, 0.7, 0, 0.3], [0.17, 0.83, 0.3, 0.6], [0, 1, 0.6, 1]],
+} as const;
+export type Cut = keyof typeof cuts;
+export type Line = { from: V3; to: V3; cloths: (Cloth & { at: number; tint: Tint; cut: Cut })[] };
 /** Two poles, a line between them that sags, and what hangs on it. */
 export function washing(b: Batch, o: V3, turn: number, seed: number, length = 3.6): Line {
-  const p = place(o, turn), high = 1.95, from = p.at(-length / 2, high, 0), to = p.at(length / 2, high, 0), n = 14, at = (u: number) => vec.add(vec.mix(from, to, u), UP, -sag(u, length)), r = b.random, cloths: Line["cloths"] = [], colors: Tint[] = [white, [0.95, 0.9, 0.8], hex("#9fb6c4"), hex("#c98d7a"), white, hex("#c9b36a")];
+  const p = place(o, turn), high = 1.95, from = p.at(-length / 2, high, 0), to = p.at(length / 2, high, 0), n = 14, at = (u: number) => vec.add(vec.mix(from, to, u), UP, -sag(u, length)), r = b.random, cloths: Line["cloths"] = [], linen: Tint[] = [[0.84, 0.83, 0.8], [0.82, 0.77, 0.66], [0.8, 0.8, 0.82]], dyed = ["#7f98a8", "#a8614f", "#a58a45", "#6d7f5c", "#8a5f68"].map(hex);
   for (const e of [-1, 1]) { b.log("board", p.at((e * length) / 2, -0.4, 0), p.at((e * length) / 2, high + 0.1, 0), 0.045, { tint: wood(b, 0.55, 0.75), taper: 0.85, rough: 0.008 }); b.beam("board", p.at((e * length) / 2, high, -0.28), p.at((e * length) / 2, high, 0.28), 0.05, 0.05, { tint: wood(b) }); }
   for (let i = 0; i < n; i++) b.log("linen", at(i / n), at((i + 1) / n), 0.006, { sides: 4, ends: false, tint: [0.8, 0.76, 0.65] });
-  for (let u = 0.28; u < length - 0.5; ) { const w = 0.42 + 0.5 * r(); if (u + w > length - 0.2) break; cloths.push({ width: w, height: 0.55 + 0.65 * r(), seed: seed * 3.1 + u * 7, at: u, tint: colors[Math.floor(r() * colors.length)] }); u += w + 0.08 + 0.12 * r(); }
+  const wide: Record<Cut, [number, number]> = { sheet: [1.0, 1.15], towel: [0.42, 0.7], shirt: [0.98, 0.86], trousers: [0.5, 0.98], smock: [0.8, 1.05] };
+  for (let u = 0.25, k = 0; k < 24; k++) {
+    const cut = (["shirt", "sheet", "trousers", "towel", "smock", "shirt", "towel"] as const)[Math.floor(r() * 7)], size = 0.86 + 0.26 * r(), width = wide[cut][0] * size;
+    if (u + width > length - 0.2) continue;
+    cloths.push({ width, height: wide[cut][1] * size, seed: seed * 3.1 + u * 7, at: u, tint: cut === "sheet" || r() < 0.4 ? linen[Math.floor(r() * 3)] : dyed[Math.floor(r() * 5)], cut });
+    // Two pegs hold each piece.
+    for (const q of [0.12, 0.88]) { const t = (u + width * (cut === "smock" ? 0.5 + (q - 0.5) * 0.45 : q)) / length; b.block("board", vec.add(at(t), UP, -0.012), [0.014, 0.075, 0.018], p.x, UP, { bevel: 0, tint: [0.95, 0.85, 0.7] }); }
+    u += width + 0.07 + 0.12 * r();
+  }
   return { from, to, cloths };
 }
 /** The moving part of a washing line: one mesh with all its cloths, bent for a moment by `sample`. */
 export function hangings(lines: Line[], material: THREE.Material) {
-  const nu = 6, nv = 8, all = lines.flatMap((l) => l.cloths.map((c) => ({ l, c }))), count = all.length * (nu + 1) * (nv + 1), geometry = new THREE.BufferGeometry(), position = new Float32Array(count * 3), uv: number[] = [], color: number[] = [], index: number[] = [];
-  all.forEach(({ c }, k) => { const base = k * (nu + 1) * (nv + 1); for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { uv.push((c.width * i) / nu / 0.6 + k * 0.37, (c.height * j) / nv / 0.6); color.push(...c.tint); if (i < nu && j < nv) { const a = base + j * (nu + 1) + i; index.push(a, a + nu + 1, a + 1, a + 1, a + nu + 1, a + nu + 2); } } });
+  const spots: { l: Line; c: Line["cloths"][0]; u: number; v: number }[] = [], uv: number[] = [], color: number[] = [], index: number[] = [];
+  lines.forEach((l) => l.cloths.forEach((c, k) => {
+    for (const [u0, u1, v0, v1] of cuts[c.cut]) {
+      const nu = Math.max(1, Math.round((u1 - u0) * 8)), nv = Math.max(1, Math.round((v1 - v0) * 9)), base = spots.length;
+      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+        const u = u0 + ((u1 - u0) * i) / nu, v = v0 + ((v1 - v0) * j) / nv, band = c.cut === "towel" && (j === 1 || j === nv - 1) ? 0.72 : 1;
+        spots.push({ l, c, u, v }); uv.push((c.width * u) / 0.6 + k * 0.37, (c.height * v) / 0.6); color.push(...times(c.tint, band * (0.93 + 0.07 * Math.sin(u * 9 + v * 4 + k))));
+        if (i < nu && j < nv) { const a = base + j * (nu + 1) + i; index.push(a, a + nu + 1, a + 1, a + 1, a + nu + 1, a + nu + 2); }
+      }
+    }
+  }));
+  const geometry = new THREE.BufferGeometry(), position = new Float32Array(spots.length * 3);
   geometry.setAttribute("position", new THREE.BufferAttribute(position, 3)); geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3)); geometry.setIndex(index);
-  const object = new THREE.Mesh(geometry, material);
+  const object = new THREE.Mesh(geometry, material), ways = new Map(lines.map((l) => { const long = Math.hypot(l.to[0] - l.from[0], l.to[2] - l.from[2]); return [l, { long, x: (l.to[0] - l.from[0]) / long, z: (l.to[2] - l.from[2]) / long }]; }));
   object.name = "washing"; object.castShadow = object.receiveShadow = true; object.frustumCulled = false;
   const sample = (time: number, strength = 3) => {
-    let n = 0;
-    for (const { l, c } of all) {
-      const long = Math.hypot(l.to[0] - l.from[0], l.to[2] - l.from[2]), x: V3 = [(l.to[0] - l.from[0]) / long, 0, (l.to[2] - l.from[2]) / long], z: V3 = [-x[2], 0, x[0]];
-      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const [across, down, out] = cloth(c, i / nu, j / nv, time, strength), u = (c.at + across) / long, y = vec.mix(l.from, l.to, u)[1] - sag(u, long) - down; position[n++] = l.from[0] + x[0] * (c.at + across) + z[0] * out; position[n++] = y; position[n++] = l.from[2] + x[2] * (c.at + across) + z[2] * out; }
-    }
+    spots.forEach(({ l, c, u, v }, i) => {
+      const { long, x, z } = ways.get(l)!, [across, down, out] = cloth(c, u, v, time, strength), t = (c.at + across) / long;
+      position[i * 3] = l.from[0] + x * (c.at + across) - z * out; position[i * 3 + 1] = l.from[1] + (l.to[1] - l.from[1]) * t - sag(t, long) - down; position[i * 3 + 2] = l.from[2] + z * (c.at + across) + x * out;
+    });
     geometry.attributes.position.needsUpdate = true;
     geometry.computeVertexNormals();
   };
