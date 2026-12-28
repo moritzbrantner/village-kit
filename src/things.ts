@@ -118,12 +118,12 @@ export function signBoard(b: Batch, kind: SignKind, tint: Tint) {
     else for (let i = 0; i < 9; i++) { const a = -0.5 + (i / 8) * (Math.PI + 1); b.block("iron", [x, y + 0.01 + Math.sin(a) * 0.13, Math.cos(a) * 0.12], [0.02, 0.055, 0.055], [1, 0, 0], UP, { tint: [1.6, 1.6, 1.6] }); }
   }
 }
-/** What a piece of washing is cut like: parts of its cloth, as [left, right, top, bottom] in shares of its size. */
+/** What a piece of washing is cut like: parts of its cloth, as [left, right] at the top, [left, right] below, top and bottom, in shares of its size. */
 export const cuts = {
-  sheet: [[0, 1, 0, 1]], towel: [[0, 1, 0, 1]],
-  shirt: [[0, 1, 0, 0.13], [0.03, 0.97, 0.13, 0.26], [0.06, 0.24, 0.26, 0.4], [0.76, 0.94, 0.26, 0.4], [0.24, 0.76, 0.26, 1]],
-  trousers: [[0, 1, 0, 0.34], [0, 0.47, 0.34, 1], [0.53, 1, 0.34, 1]],
-  smock: [[0.3, 0.7, 0, 0.3], [0.17, 0.83, 0.3, 0.6], [0, 1, 0.6, 1]],
+  sheet: [[0, 1, 0, 1, 0, 1]], towel: [[0, 1, 0, 1, 0, 1]],
+  shirt: [[0, 1, 0.05, 0.95, 0, 0.24], [0.05, 0.24, 0.09, 0.25, 0.24, 0.4], [0.76, 0.95, 0.75, 0.91, 0.24, 0.4], [0.24, 0.76, 0.2, 0.8, 0.24, 1]],
+  trousers: [[0.04, 0.96, 0, 1, 0, 0.34], [0, 0.49, 0.04, 0.42, 0.34, 1], [0.51, 1, 0.58, 0.96, 0.34, 1]],
+  smock: [[0.3, 0.7, 0.18, 0.82, 0, 0.42], [0.18, 0.82, 0, 1, 0.42, 1]],
 } as const;
 export type Cut = keyof typeof cuts;
 export type Line = { from: V3; to: V3; cloths: (Cloth & { at: number; tint: Tint; cut: Cut })[] };
@@ -147,10 +147,10 @@ export function washing(b: Batch, o: V3, turn: number, seed: number, length = 3.
 export function hangings(lines: Line[], material: THREE.Material) {
   const spots: { l: Line; c: Line["cloths"][0]; u: number; v: number }[] = [], uv: number[] = [], color: number[] = [], index: number[] = [];
   lines.forEach((l) => l.cloths.forEach((c, k) => {
-    for (const [u0, u1, v0, v1] of cuts[c.cut]) {
-      const nu = Math.max(1, Math.round((u1 - u0) * 8)), nv = Math.max(1, Math.round((v1 - v0) * 9)), base = spots.length;
+    for (const [l0, r0, l1, r1, v0, v1] of cuts[c.cut]) {
+      const nu = Math.max(1, Math.round((r1 - l1) * 8)), nv = Math.max(1, Math.round((v1 - v0) * 9)), base = spots.length;
       for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
-        const u = u0 + ((u1 - u0) * i) / nu, v = v0 + ((v1 - v0) * j) / nv, band = c.cut === "towel" && (j === 1 || j === nv - 1) ? 0.72 : 1;
+        const e = j / nv, left = l0 + (l1 - l0) * e, u = left + ((r0 + (r1 - r0) * e - left) * i) / nu, v = v0 + (v1 - v0) * e, band = c.cut === "towel" && (j === 1 || j === nv - 1) ? 0.72 : 1;
         spots.push({ l, c, u, v }); uv.push((c.width * u) / 0.6 + k * 0.37, (c.height * v) / 0.6); color.push(...times(c.tint, band * (0.93 + 0.07 * Math.sin(u * 9 + v * 4 + k))));
         if (i < nu && j < nv) { const a = base + j * (nu + 1) + i; index.push(a, a + nu + 1, a + 1, a + 1, a + nu + 1, a + nu + 2); }
       }

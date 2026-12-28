@@ -22,7 +22,7 @@ export async function field(stage: Stage, ground: Ground, o: FieldOptions) {
     return [forest * (1 - rock), dirt * (1 - rock), rock, 0];
   };
   object.add(await terrain(ground, { cover, near: 40 }));
-  object.add(grass(ground, cover, [o.from[0] - (o.from[0] / Math.hypot(...o.from)) * 6, o.from[1] - (o.from[1] / Math.hypot(...o.from)) * 6], { count: o.blades ?? 9000, cards: o.cards ?? 42_000, reach: 13, eye: o.from, far: 72, seed, keepOff: o.keepOff, tall: () => o.tall ?? 0.7 }));
+  object.add(grass(ground, cover, [o.from[0] - (o.from[0] / Math.hypot(...o.from)) * 6, o.from[1] - (o.from[1] / Math.hypot(...o.from)) * 6], { count: o.blades ?? 9000, cards: o.cards ?? 42_000, reach: 13, eye: o.from, ahead: [-o.from[0], -o.from[1]], far: 72, seed, keepOff: o.keepOff, tall: () => o.tall ?? 0.7 }));
   const sets = new Map<string, THREE.Matrix4[]>(), up = new THREE.Vector3(0, 1, 0), l = Math.hypot(...o.from) || 1, ahead: Point = [-o.from[0] / l, -o.from[1] / l], stand: Point[] = [];
   for (let i = 0; i < 900 && stand.length < (o.trees ?? 16); i++) {
     const a = r() * 7, d = clear + 46 * r(), x = Math.cos(a) * d, z = Math.sin(a) * d, s = Math.abs((x - o.from[0]) * ahead[1] - (z - o.from[1]) * ahead[0]), t = (x - o.from[0]) * ahead[0] + (z - o.from[1]) * ahead[1];

@@ -119,7 +119,7 @@ export async function settlement(stage: Stage, style: Style, shop: Shop, options
   object.add(woods(v.ground, far, seed));
   const rank = (x: number, z: number) => Math.max(0, ...v.lots.filter((l) => Math.abs(x - l.at[0]) < 24 && Math.abs(z - l.at[1]) < 24).map((l) => { const d = toRing(l.foot, x, z); return d < 1 ? smooth(1, 0.4, d) * smooth(0.45, 0.62, noise3(x * 0.4, 2, z * 0.4, 25)) * smooth(0.9, 1.6, toPath(l.path, x, z)) : 0; }));
   const wet = (x: number, z: number) => !!river && river.distance(x, z) < river.half + 0.6;
-  object.add(grass(v.ground, cover, onto(8), { eye, count: options.blades ?? 7500, cards: options.cards ?? 60_000, reach: 13, far: 88, seed, keepOff: (x, z) => wet(x, z) || !free(v, x, z, 0.12), rank, tall: (x, z) => (inYard(x, z) ? 0.6 : 0.62 + 0.5 * smooth(0, 9, toWay(v, x, z))) }));
+  object.add(grass(v.ground, cover, onto(8), { eye, ahead, count: options.blades ?? 7500, cards: options.cards ?? 60_000, reach: 13, far: 88, seed, keepOff: (x, z) => wet(x, z) || !free(v, x, z, 0.12), rank, tall: (x, z) => (inYard(x, z) ? 0.6 : 0.62 + 0.5 * smooth(0, 9, toWay(v, x, z))) }));
 
   // ---- What moves.
   const clothes = hangings(drawn.lines, shop.finish("linen"));

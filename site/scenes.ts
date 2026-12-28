@@ -146,7 +146,7 @@ const ages: ShowScene = {
   text: "The same plot in four ways of building. What carries the roof, how corners are made and what sheds the rain differ, not only the colour. Move the wear to let plaster fall, thatch thin, ridges sag and walls lean.",
   controls: [choice("shape", "Plan", ["I", "L", "T"], "I"), range("storeys", "Storeys", 1, 2, 1, 1), range("wear", "Wear", 0, 1, 0.05, 0.3), { key: "spread", label: "From new to old", type: "toggle", value: false }, styleChoice("weald"), seed(6)],
   async build(stage, v) {
-    const object = new THREE.Group(), k = n(v, "seed"), list = v.spread ? Array.from({ length: 4 }, () => style(String(v.style))) : styles, view = seen({ position: [-31, 5, 15.5], target: [-7, 1.8, -3.5], fov: 42 }), rings: Point[][] = [], base = hills(k);
+    const object = new THREE.Group(), k = n(v, "seed"), list = v.spread ? Array.from({ length: 4 }, () => style(String(v.style))) : styles, view = seen({ position: [-34, 5.4, 17], target: [-7.4, 1.4, -3.5], fov: 42 }), rings: Point[][] = [], base = hills(k);
     for (const [i, s] of list.entries()) {
       const shop = await shopOf(stage, s.id), town = s.id === "hansa" && v.shape === "I", h = house(s, shop.finish, { shape: v.shape as Shapes, width: town ? 7.5 : 9.5, depth: v.shape === "I" ? (town ? 8.5 : 6.4) : 9, storeys: n(v, "storeys"), dormers: n(v, "storeys") > 1 || town ? 0 : 1, wear: v.spread ? i / 3 : n(v, "wear"), seed: v.spread ? k : k + i, shell: true, detail: 2 }), at: Point = [(i - 1.5) * 12.4 + 1, Math.abs(i - 1.5) < 1 ? -5.5 : -2.5], turn = (1.5 - i) * 0.16;
       shop.hour.value = 14;
