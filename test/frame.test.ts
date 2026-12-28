@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { carry, closest, path } from "../src/frame.ts";
 import { vec } from "../src/mesh.ts";
+import { onWall } from "../src/rooms.ts";
 import { all, churches, frameOf } from "./plans.ts";
 
 const frames = [...all, ...churches].map(({ name, layout }) => { const frame = frameOf(layout); return { name, layout, frame, carried: carry(frame, layout.style.build === "log" ? 5200 : undefined) }; });
@@ -37,4 +38,14 @@ test("no post stands in the way through an inner door", () => {
     }
   }
   expect(doors).toBeGreaterThan(300);
+});
+test("no post stands behind a window", () => {
+  let windows = 0;
+  for (const { name, layout: l, frame } of frames) for (const w of l.walls) for (const o of w.openings) {
+    if (o.kind !== "window" || o.room === "loft") continue;
+    windows++;
+    const at = onWall(w, o.u, (o.low + o.high) / 2);
+    for (const m of frame.members.values()) if (m.kind === "post" && !m.wall && m.from[1] < at[1] && m.to[1] > at[1] && Math.hypot(m.from[0] - at[0], m.from[2] - at[2]) < o.wide / 2) expect(`${name}: ${m.id} behind ${o.id}`).toBe("");
+  }
+  expect(windows).toBeGreaterThan(1000);
 });

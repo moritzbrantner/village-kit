@@ -405,9 +405,10 @@ function flowers(b: Batch, w: Wall, o: Opening, d: Dressing) {
   const r = b.random, a = alongOf(w), up: V3 = [0, 1, 0], y = o.low - 0.12, z = 0.15, wide = o.wide + 0.04, log = d.layout.style.build === "log" ? 0.05 : 0;
   b.block("board", onWall(w, o.u, y, z + log), [wide, 0.15, 0.18], a, up, { tint: [0.75, 0.68, 0.6] });
   for (const s of [-1, 1]) b.beam("iron", onWall(w, o.u + s * wide * 0.36, y - 0.09, 0), onWall(w, o.u + s * wide * 0.36, y - 0.09, z + log + 0.09), 0.025, 0.02);
+  // Spread evenly, so that a box with few blossoms has the same colour as one with many.
   const bloom = blooms[Math.floor(noise3(d.seed * 1.7, o.u, w.y0, 73) * 4.99)], n = b.detail > 1 ? 70 : 26;
   for (let i = 0; i < n; i++) {
-    const u = o.u + (r() - 0.5) * wide, hang = r(), p = onWall(w, u, y + 0.08 + (hang < 0.35 ? -0.16 * r() : 0.17 * r()), z + log + (hang < 0.35 ? 0.1 + 0.05 * r() : (r() - 0.5) * 0.18)), size = (b.detail > 1 ? 0.03 : 0.055) * (0.7 + 0.7 * r()), flower = r() < 0.42;
+    const u = o.u + ((i + r()) / n - 0.5) * wide, hang = r(), p = onWall(w, u, y + 0.08 + (hang < 0.35 ? -0.16 * r() : 0.17 * r()), z + log + (hang < 0.35 ? 0.1 + 0.05 * r() : (r() - 0.5) * 0.18)), size = (b.detail > 1 ? 0.03 : 0.055) * (0.7 + 0.7 * r()), flower = (i * 5) % 12 < 5;
     const n0 = vec.unit([(r() - 0.5) * 1.4 + w.out[0], 0.5 + r(), (r() - 0.5) * 1.4 + w.out[1]]), s = vec.unit(vec.cross(n0, [r() - 0.5, r() * 0.4, r() - 0.5])), v = vec.cross(n0, s), q = (x: number, yy: number) => vec.add(vec.add(p, s, x * size), v, yy * size), k = 0.7 + 0.4 * r();
     b.face("leaf", flower ? [q(-1, -0.6), q(0.2, -1), q(1, 0), q(0.3, 1), q(-0.8, 0.7)] : [q(-0.5, -1), q(0.5, -0.9), q(0.3, 1.2)], (flower ? [0, 1, 2, 3, 4] : [0, 1, 2]).map(() => [0.5, 0.5] as const), times(flower ? bloom : [0.3, 0.46, 0.16], k), n0);
   }
