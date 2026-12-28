@@ -160,7 +160,9 @@ function timbers(d: Dressing) {
       else if (d.roof.detail) { const foot = p.ranges.some((q) => q.walls.length && inside(q.walls[q.walls.length - 1], m.from[0], m.from[2])); if (!foot) b.beam("board", m.from, vec.mix(m.from, m.to, Math.min(1, 0.9 / vec.length(vec.sub(m.to, m.from)))), m.wide, m.deep, { tint: times(tone(), 0.75), bevel: 0 }); }
       continue;
     }
-    if (!d.shell) b.beam(m.storey > 8 ? "board" : "timber", m.from, m.to, m.wide, m.deep, { up: m.up, rough, tint: tone() });
+    // The posts in a plastered wall stand a little proud of the plaster.
+    const proud = m.kind === "post" ? 0.05 : 0;
+    if (!d.shell) b.beam(m.storey > 8 ? "board" : "timber", m.from, m.to, m.wide + proud, m.deep + proud, { up: m.up, rough, tint: tone() });
   }
 }
 /** Boards below a storey that stands forward. */
