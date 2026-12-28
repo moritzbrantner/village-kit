@@ -18,7 +18,7 @@ import type { Shop } from "./shop.ts";
 import { type Cover, grass, terrain, type Tree, woods } from "./terrain.ts";
 import { water } from "./water.ts";
 
-const garden = "village-garden.kit.", trees = ["tree.apple", "tree.pear", "tree.plum"], tall = ["tree.oak", "tree.birch", "tree.oak-young", ...trees], hedge = ["bush.hawthorn-1", "bush.hawthorn-2", "bush.hazel-1", "bush.elder-1"];
+const trees = ["tree.apple", "tree.pear", "tree.plum"], tall = ["tree.oak", "tree.birch", "tree.oak-young", ...trees], hedge = ["bush.hawthorn-1", "bush.hawthorn-2", "bush.hazel-1", "bush.elder-1"];
 type Put = { key: string; at: Point; turn: number; size: number };
 /** The level of a piece to use at a distance, as its file says. */
 export const levelAt = (stage: Stage, key: string, d: number) => { const { files } = stage.piece(key); return files.findLast((f, i) => (f.distance ?? (f.level === "impostor" ? Infinity : i * 32)) <= d)?.level ?? "lod0"; };
@@ -87,8 +87,6 @@ export async function settlement(stage: Stage, style: Style, shop: Shop, options
   const put = (key: string, at: Point, turn: number, size = 1) => puts.push({ key, at, turn, size });
   for (const p of drawn.rest) {
     if (p.kind === "tree") put(r.pick(trees), p.at, p.turn, r.range(0.85, 1.15));
-    else if (p.kind === "beds") { const crops = ["beans", "cabbage", "herbs", "leek"], c = Math.cos(p.turn), s = Math.sin(p.turn); for (const k of [-0.75, 0.75]) { const at: Point = [p.at[0] + s * k, p.at[1] + c * k], crop = r.pick(crops); put(`${garden}${r() < 0.5 ? "bed.raised" : "bed.dug"}`, at, p.turn); put(`${garden}crop.${crop}`, at, p.turn); } }
-    else { const key = ({ haystack: "yard.haystack", trough: "yard.trough", chopping: "yard.chopping-block", cart: "yard.handcart" } as Record<string, string>)[p.kind]; if (key) put(garden + key, p.at, p.turn, p.kind === "cart" ? 1.05 : 1); }
   }
   // Orchards and hedgerow trees outside the fences. None may stand between the viewer and the square.
   const blocks = (x: number, z: number, room: number) => { const dx = x - eye[0], dz = z - eye[1], t = dx * ahead[0] + dz * ahead[1], s = Math.abs(dx * ahead[1] - dz * ahead[0]); return t > -6 && t < 46 && s < room + Math.max(0, t) * 0.5; }, stand: Point[] = [];

@@ -114,7 +114,7 @@ function dormer(d: Dressing, r: Range) {
   reveal(b, wall, frame ? "timber" : role, hole(o), 0, -0.2, tint);
   d.hours.set(o.id, d.hours.get(o.id) ?? { on: 0, off: 0 });
   window(d, b, wall, o);
-  if (b.detail) { const post = frame ? "timber" as const : "paint" as const, c: Tint = frame ? [0.9, 0.88, 0.86] : d.frames; for (const u of [0.07, r.span - 0.07]) b.beam(post, onWall(wall, u, low, -0.03), onWall(wall, u, r.eave + 0.02, -0.03), 0.13, 0.13, { up: outOfWall(wall), tint: c }); for (const v of [o.low - 0.06, o.high + 0.06]) b.beam(post, onWall(wall, 0, v, -0.02), onWall(wall, r.span, v, -0.02), 0.12, 0.12, { tint: c }); }
+  { const post = frame ? "timber" as const : "paint" as const, c: Tint = frame ? [0.9, 0.88, 0.86] : d.frames; for (const u of [0.07, r.span - 0.07]) b.beam(post, onWall(wall, u, low, -0.03), onWall(wall, u, r.eave + 0.02, -0.03), 0.13, 0.13, { up: outOfWall(wall), tint: c }); for (const v of [o.low - 0.06, o.high + 0.06]) b.beam(post, onWall(wall, 0, v, -0.02), onWall(wall, r.span, v, -0.02), 0.12, 0.12, { tint: c }); }
   for (const s of [-1, 1]) {
     // From the front back to where the slope swallows the cheek.
     const f = place(r, front, s * half), h0 = host(...f), rise = (host(...place(r, -front, s * half)) - h0) / r.length, back = Math.min(r.length, (r.eave - h0) / rise), e = place(r, front - back, s * half), way = outOf(f, e), side = across(r.along), out = (way[0] * side[0] + way[1] * side[1]) * s > 0, w = out ? make(f, e, [[0, r.eave], [back, r.eave]]) : make(e, f, [[0, r.eave], [back, r.eave]]);

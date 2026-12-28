@@ -1,6 +1,7 @@
 // What stands in streets and yards, cut from the same finishes as the houses.
 import * as THREE from "three";
 import { cloth, sag, type Cloth, type Sign } from "./life.ts";
+import { noise3 } from "./noise.ts";
 import { type Batch, blend, hex, type Tint, times, type V3, vec, white } from "./mesh.ts";
 
 const UP: V3 = [0, 1, 0];
@@ -32,10 +33,18 @@ export const things = {
   barrels(b: Batch, o: V3, turn: number) { const p = place(o, turn); cask(b, p.at(-0.3, 0, 0), 1, 0, true); cask(b, p.at(0.36, 0, 0.08), 0.92, 1, true); },
   butt(b: Batch, o: V3, turn: number) { cask(b, o, 1.15, turn, false); },
   crates(b: Batch, o: V3, turn: number) { const p = place(o, turn); crate(b, p.at(-0.32, 0, 0), turn + 0.1, ["#b9462f", "#c9732f"]); crate(b, p.at(0.36, 0, 0.05), turn - 0.15, ["#7c9440", "#92a850"]); crate(b, p.at(-0.28, 0.36, 0.02), turn - 0.2, ["#c79a3c", "#a9762e"]); },
-  pots(b: Batch, o: V3, turn: number) { const p = place(o, turn); for (const [x, z, s, c] of [[-0.3, 0, 1, "#cf4f3f"], [0.08, 0.1, 0.75, "#f0e6da"], [0.38, -0.03, 0.9, "#d983a0"]] as const) { const at = p.at(x, 0, z); b.log("cover", at, vec.add(at, UP, 0.3 * s), 0.12 * s, { taper: 1.35, sides: 9, tint: [0.95, 0.72, 0.58] }); leaves(b, vec.add(at, UP, 0.4 * s), 0.2 * s, 46, hex(c)); } },
-  bush(b: Batch, o: V3) { const s = 0.7 + 0.5 * b.random(), c = ["#d8c4d8", "#e9e2c9", "#d07a8c", "#8f6fb0"][Math.floor(b.random() * 4)]; for (let i = 0; i < 5; i++) leaves(b, vec.add(o, [(b.random() - 0.5) * 0.6 * s, (0.3 + 0.35 * b.random()) * s, (b.random() - 0.5) * 0.6 * s]), 0.34 * s, b.detail > 1 ? 130 : 50, hex(c), 0.16); },
+  pots(b: Batch, o: V3, turn: number) {
+    const p = place(o, turn);
+    for (const [x, z, s, c] of [[-0.3, 0, 1, "#cf4f3f"], [0.08, 0.1, 0.75, "#f0e6da"], [0.38, -0.03, 0.9, "#d983a0"]] as const) {
+      const at = p.at(x, 0, z), sides = b.detail > 1 ? 14 : 8, k = 0.9 + 0.2 * b.random(), clay: Tint = [0.5 * k, 0.21 * k, 0.11 * k], up = (y: number) => vec.add(at, UP, y * s);
+      b.log("leaf", at, up(0.25), 0.095 * s, { taper: 1.36, sides, tint: clay, ends: false }); b.log("leaf", up(0.24), up(0.3), 0.143 * s, { taper: 1.04, sides, tint: times(clay, 1.08), ends: false });
+      b.face("leaf", Array.from({ length: sides }, (_, i): V3 => { const a = (-i / sides) * Math.PI * 2; return vec.add(up(0.28), [Math.cos(a), 0, Math.sin(a)], 0.142 * s); }), Array.from({ length: sides }, () => [0.5, 0.5] as const), [0.07, 0.045, 0.03]);
+      leaves(b, up(0.43), 0.19 * s, 110, hex(c), 0.16, 0.8);
+    }
+  },
+  bush(b: Batch, o: V3) { const s = 0.7 + 0.5 * b.random(), c = ["#d8c4d8", "#e9e2c9", "#d07a8c", "#8f6fb0"][Math.floor(b.random() * 4)]; for (let i = 0; i < 5; i++) leaves(b, vec.add(o, [(b.random() - 0.5) * 0.6 * s, (0.3 + 0.35 * b.random()) * s, (b.random() - 0.5) * 0.6 * s]), 0.34 * s, 120, hex(c), 0.12); },
   wood(b: Batch, o: V3, turn: number) {
-    const p = place(o, turn), rows = 7, n = b.detail > 1 ? 13 : 8, w = 1.9 / n;
+    const p = place(o, turn), rows = 7, n = b.detail ? 13 : 8, w = 1.9 / n;
     for (const s of [-1, 1]) for (const z of [-0.16, 0.16]) b.log("board", p.at(s * 1.02, -0.2, z), p.at(s * 1.02, 1.12, z), 0.035, { tint: wood(b, 0.5, 0.7) });
     for (let i = 0; i < rows * (13 / n > 1 ? 0.62 : 1); i++) for (let j = 0; j < n; j++) { const y = w * 0.5 + i * w * 0.88, x = (j + (i % 2 ? 0.5 : 0) + 0.5) * w - 0.98, l = 0.22 + 0.05 * b.random(); if (x > 0.98) continue; b.log("board", p.at(x, y, -l), p.at(x + 0.02 * b.random(), y, l), w * 0.5 * (0.86 + 0.2 * b.random()), { tint: wood(b, 0.5, 0.95), sides: b.detail > 1 ? 6 : 5 }); }
   },
@@ -60,6 +69,63 @@ export const things = {
     b.beam("board", p.at(-w * 0.25, 0.38, d * 0.5), p.at(-w * 0.25, 0.02, d * 0.5 + 0.8), 0.2, 0.022, { tint: wood(b), bevel: 0 });
     for (let i = 1; i < 6; i++) b.block("board", p.at(-w * 0.25, 0.41 - 0.36 * (i / 6), d * 0.5 + 0.8 * (i / 6)), [0.2, 0.02, 0.025], p.x, UP, { tint: wood(b), bevel: 0 });
   },
+  /** Hay round a pole, combed down so that rain runs off. */
+  haystack(b: Batch, o: V3, turn: number) {
+    const n = b.detail > 1 ? 22 : 10, rows = b.detail > 1 ? 11 : 6, high = 2.15, seed = b.random() * 90, r = (t: number) => 1.02 * Math.sqrt(Math.max(0, 1 - t ** 1.75)) * (0.86 + 0.2 * Math.sin(Math.min(1, t * 2.4) * Math.PI * 0.62));
+    const at = (i: number, t: number): V3 => { const a = turn + (i / n) * Math.PI * 2, k = r(t) * (1 + 0.09 * (noise3(Math.cos(a) * 1.6 + seed, t * 3, Math.sin(a) * 1.6, 81) - 0.5)); return [o[0] + Math.cos(a) * k, o[1] + high * t - 0.05, o[2] - Math.sin(a) * k]; }, tone = (i: number, t: number): Tint => times([0.44, 0.33, 0.145], 0.62 + 0.5 * noise3((i % n) * 1.9, t * 2.2, seed, 82) + 0.2 * t);
+    b.log("board", [o[0], o[1] + high - 0.3, o[2]], [o[0], o[1] + high + 0.32, o[2]], 0.035, { tint: wood(b, 0.5, 0.7) });
+    for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const t0 = j / rows, t1 = (j + 1) / rows, q = [at(i, t0), at(i + 1, t0), at(i + 1, t1), at(i, t1)], out = (k: V3, t: number): V3 => vec.unit([k[0] - o[0], 0.25 + t * 1.3, k[2] - o[2]]); b.face("leaf", t1 >= 1 ? q.slice(0, 3) : q, (t1 >= 1 ? [0, 1, 2] : [0, 1, 2, 3]).map(() => [0.5, 0.5] as const), t1 >= 1 ? [tone(i, t0), tone(i + 1, t0), tone(i, t1)] : [tone(i, t0), tone(i + 1, t0), tone(i + 1, t1), tone(i, t1)], q.map((k, e) => out(k, e < 2 ? t0 : t1)).slice(0, t1 >= 1 ? 3 : 4)); }
+    for (let i = 0; i < (b.detail > 1 ? 760 : b.detail ? 150 : 0); i++) {
+      const q = b.random, t = q() ** 1.2 * 0.95, u = q() * n, p0 = at(u, t), p1 = at(u + (q() - 0.5) * 0.5, Math.max(0.005, t - 0.11 - 0.09 * q())), way = vec.unit([p0[0] - o[0], 0.3, p0[2] - o[2]]), side = vec.unit(vec.cross(vec.sub(p1, p0), way)), w = (b.detail > 1 ? 0.009 : 0.022) * (0.6 + 0.8 * q()), k = 0.55 + 0.75 * q(), a = vec.add(p0, way, 0.004), e = vec.add(p1, way, 0.03 + 0.05 * q() ** 2);
+      b.face("leaf", [vec.add(a, side, w), vec.add(a, side, -w), vec.add(e, side, -w * 0.4), vec.add(e, side, w * 0.4)], [0, 1, 2, 3].map(() => [0.5, 0.5] as const), [0.56 * k, 0.42 * k, 0.18 * k], way);
+    }
+  },
+  trough(b: Batch, o: V3, turn: number) {
+    const p = place(o, turn), long = 1.7;
+    for (const x of [-0.6, 0.6]) b.beam("board", p.at(x, 0.05, -0.3), p.at(x, 0.05, 0.3), 0.12, 0.12, { tint: wood(b, 0.5, 0.7) });
+    for (const z of [-1, 1]) for (const y of [0, 1]) b.block("board", p.at(0, 0.21 + y * 0.19, z * (0.2 + y * 0.035)), [long, 0.185, 0.04], p.x, vec.unit(vec.add(UP, p.z, z * 0.19)), { tint: wood(b, 0.55, 0.85), loose: 0.006 });
+    for (const x of [-1, 1]) b.block("board", p.at(x * (long / 2 - 0.09), 0.3, 0), [0.04, 0.36, 0.42], p.x, UP, { tint: wood(b, 0.6, 0.85) });
+    b.block("board", p.at(0, 0.13, 0), [long - 0.1, 0.03, 0.38], p.x, UP, { tint: wood(b, 0.4, 0.6) });
+    for (const x of [-0.42, 0.42]) for (const z of [-1, 1]) b.beam("iron", p.at(x, 0.12, z * 0.21), p.at(x, 0.5, z * 0.265), 0.045, 0.012, { up: vec.add([0, 0, 0], p.z, z), bevel: 0 });
+    const w = long / 2 - 0.11; b.face("glass", [p.at(-w, 0.42, 0.2), p.at(w, 0.42, 0.2), p.at(w, 0.42, -0.2), p.at(-w, 0.42, -0.2)], [[0, 0], [1, 0], [1, 0.3], [0, 0.3]], [1, 1, 1], UP, [0, 0]);
+  },
+  /** A block with an axe in it, and what was split last. */
+  chopping(b: Batch, o: V3, turn: number) {
+    const p = place(o, turn), top = 0.52;
+    b.log("board", p.at(0, -0.05, 0), p.at(0, top, 0), 0.25, { sides: b.detail > 1 ? 16 : 9, taper: 0.95, rough: 0.01, tint: [0.62, 0.52, 0.42] });
+    const edge = p.at(0.02, top - 0.035, 0), helve = vec.unit(vec.add(vec.add([0, 0, 0], p.x, 0.78), UP, 0.62)), down = vec.unit(vec.cross(p.z, helve)), low = vec.dot(down, UP) > 0 ? vec.add([0, 0, 0], down, -1) : down, eye = vec.add(edge, low, -0.15);
+    b.beam("board", vec.add(eye, helve, -0.05), vec.add(eye, helve, 0.66), 0.03, 0.04, { tint: [0.95, 0.8, 0.6], up: low });
+    b.block("iron", vec.add(eye, low, 0.0), [0.085, 0.09, 0.05], helve, low, { tint: [1.2, 1.2, 1.25] });
+    // The bit is a wedge that grows wider towards its edge.
+    for (const z of [-1, 1]) { const q = (h: number, l: number, t: number): V3 => vec.add(vec.add(vec.add(eye, helve, h), low, l), p.z, z * t), f = [q(-0.04, 0.04, 0.024), q(0.04, 0.04, 0.024), q(0.085, 0.16, 0.001), q(-0.075, 0.16, 0.001)]; b.face("iron", z * vec.dot(vec.cross(helve, low), p.z) > 0 ? f : [...f].reverse(), [[0, 0], [0.1, 0], [0.1, 0.1], [0, 0.1]], [1.7, 1.7, 1.75], vec.add([0, 0, 0], p.z, z)); }
+    for (let i = 0; i < 7; i++) { const a = 2.2 + i * 0.62 + b.random() * 0.4, d = 0.42 + 0.2 * b.random(), t = b.random() * 3, c = p.at(Math.cos(a) * d, 0.055, Math.sin(a) * d), way: V3 = [Math.cos(t) * 0.17, 0, Math.sin(t) * 0.17]; b.log("board", vec.add(c, way, -1), vec.add(c, way), 0.065 + 0.02 * b.random(), { sides: 4, tint: wood(b, 0.85, 1.05) }); }
+  },
+  /** Two wheels with spokes, a tray and two shafts that rest on the ground. */
+  cart(b: Batch, o: V3, turn: number) {
+    const p = place(o, turn), R = 0.46, tip = (x: number, y: number): [number, number] => [x, R + 0.1 + y - (x) * 0.16], at = (x: number, y: number, z: number): V3 => { const [u, v] = tip(x, y); return p.at(u, v, z); }, way = vec.unit(vec.sub(at(1, 0, 0), at(0, 0, 0))), over = vec.unit(vec.cross(p.z, way));
+    for (const z of [-1, 1]) b.beam("board", at(-0.62, 0, z * 0.31), at(1.62, 0, z * 0.31), 0.06, 0.075, { tint: wood(b, 0.55, 0.75), rough: 0.004 });
+    for (let i = 0; i < 5; i++) b.block("board", at(0.02, 0.055, -0.3 + i * 0.15), [1.22, 0.028, 0.143], way, over, { tint: wood(b, 0.55, 0.85), bevel: 0.004 });
+    for (const z of [-1, 1]) for (const y of [0, 1]) b.block("board", at(0.02, 0.135 + y * 0.138, z * 0.37), [1.24, 0.135, 0.026], way, over, { tint: wood(b, 0.55, 0.85), bevel: 0.004 });
+    for (const x of [-1, 1]) for (const y of [0, 1]) b.block("board", at(0.02 + x * 0.61, 0.135 + y * 0.138, 0), [0.026, 0.135, 0.72], way, over, { tint: wood(b, 0.55, 0.85), bevel: 0.004 });
+    for (const x of [-0.42, 0.46]) for (const z of [-1, 1]) b.beam("board", at(x, 0.02, z * 0.395), at(x, 0.38, z * 0.395), 0.05, 0.03, { tint: wood(b, 0.5, 0.7) });
+    b.beam("board", p.at(0, R, -0.52), p.at(0, R, 0.52), 0.07, 0.07, { tint: wood(b, 0.45, 0.6) });
+    for (const z of [-1, 1]) {
+      const c = p.at(0, R, z * 0.5), n = b.detail > 1 ? 20 : 12, on = (a: number, r: number, e = 0): V3 => vec.add(vec.add(vec.add(c, p.x, Math.cos(a) * r), UP, Math.sin(a) * r), p.z, e), start = b.random();
+      b.log("board", vec.add(c, p.z, -0.075), vec.add(c, p.z, 0.075), 0.07, { sides: b.detail > 1 ? 12 : 6, tint: wood(b, 0.5, 0.7) });
+      for (let i = 0; i < 10; i++) { const a = start + (i / 10) * Math.PI * 2; b.beam("board", on(a, 0.05), on(a, R - 0.05), 0.036, 0.026, { tint: wood(b, 0.6, 0.85), up: p.z }); }
+      for (let i = 0; i < n; i++) {
+        const a0 = start + (i / n) * Math.PI * 2, a1 = start + ((i + 1) / n) * Math.PI * 2, t = times([0.72, 0.66, 0.58], i % 4 < 2 ? 1 : 0.9), q = (r: number, e: number) => [on(a0, r, e), on(a1, r, e)] as const, u = [[i * 0.14, 0], [i * 0.14 + 0.14, 0], [i * 0.14 + 0.14, 0.07], [i * 0.14, 0.07]] as const, m = (a0 + a1) / 2, out = vec.sub(on(m, 1), on(m, 0));
+        const [i0, i1] = q(R - 0.075, 0.028), [o0, o1] = q(R - 0.012, 0.028), [j0, j1] = q(R - 0.075, -0.028), [e0, e1] = q(R - 0.012, -0.028);
+        b.face("board", [o0, o1, i1, i0], u, t, p.z); b.face("board", [e1, e0, j0, j1], u, t, vec.add([0, 0, 0], p.z, -1)); b.face("board", [i0, i1, j1, j0], u, times(t, 0.7), vec.add([0, 0, 0], out, -1));
+        const [t0, t1] = q(R, 0.03), [k0, k1] = q(R, -0.03); b.face("iron", [k0, k1, t1, t0], u, [1.3, 1.25, 1.2], out); b.face("iron", [t0, t1, o1, o0], u, [1.2, 1.15, 1.1], p.z); b.face("iron", [k1, k0, e0, e1], u, [1.2, 1.15, 1.1], vec.add([0, 0, 0], p.z, -1));
+      }
+      b.log("iron", vec.add(c, p.z, z * 0.075), vec.add(c, p.z, z * 0.1), 0.03, { sides: 8, tint: [1.3, 1.3, 1.3] });
+    }
+  },
+  /** Boards round dug earth, and a crop in rows. */
+  "bed-cabbage"(b: Batch, o: V3, turn: number) { const p = bed(b, o, turn); for (let i = 0; i < 5; i++) for (const z of [-1, 1]) cabbage(b, p.at(-0.84 + i * 0.42 + 0.05 * b.random(), 0.2, z * 0.2 + 0.03 * b.random()), 0.85 + 0.3 * b.random()); },
+  "bed-leek"(b: Batch, o: V3, turn: number) { const p = bed(b, o, turn); for (let i = 0; i < 12; i++) for (const z of [-1, 0, 1]) leek(b, p.at(-0.95 + i * 0.172 + 0.03 * b.random(), 0.19, z * 0.24 + 0.03 * b.random()), 0.8 + 0.4 * b.random()); },
+  "bed-beans"(b: Batch, o: V3, turn: number) { const p = bed(b, o, turn); for (let i = 0; i < 5; i++) { const x = -0.84 + i * 0.42, tops = p.at(x, 1.78, 0); for (const z of [-1, 1]) beans(b, p.at(x, 0.14, z * 0.27), vec.add(tops, p.z, z * -0.05), 0.75 + 0.25 * b.random()); } b.log("board", p.at(-1.0, 1.7, 0), p.at(1.0, 1.72, 0), 0.014, { sides: 5, tint: wood(b, 0.6, 0.8) }); },
   ladder(b: Batch, o: V3, turn: number) { const p = place(o, turn), at = (x: number, t: number) => p.at(x, 3 * t, 0.75 - 0.72 * t); for (const s of [-1, 1]) b.beam("board", at(s * 0.2, 0), at(s * 0.17, 1), 0.05, 0.06, { tint: wood(b) }); for (let i = 1; i < 10; i++) b.log("board", at(-0.2, i / 10), at(0.2, i / 10), 0.018, { tint: wood(b), sides: 6 }); },
 };
 const x6 = (i: number) => (i + 0.5) / 6;
@@ -86,11 +152,58 @@ function ball(b: Batch, c: V3, r: number, tint: Tint) {
   const n = 6, rows = [[-0.2, 0.98], [0.45, 0.89], [0.9, 0.44]], at = (i: number, [y, w]: number[]): V3 => { const a = (i / n) * Math.PI * 2; return [Math.cos(a) * w, y, -Math.sin(a) * w]; };
   for (let i = 0; i < n; i++) { for (let j = 0; j < 2; j++) { const q = [at(i, rows[j]), at(i + 1, rows[j]), at(i + 1, rows[j + 1]), at(i, rows[j + 1])]; b.face("leaf", q.map((v) => vec.add(c, v, r)), q.map(() => [0.5, 0.5] as const), tint, q); } const q: V3[] = [at(i, rows[2]), at(i + 1, rows[2]), [0, 1, 0]]; b.face("leaf", q.map((v) => vec.add(c, v, r)), q.map(() => [0.5, 0.5] as const), tint, q); }
 }
-function leaves(b: Batch, c: V3, r: number, n: number, bloom: Tint, share = 0.35) {
-  for (let i = 0; i < (b.detail > 1 ? n : n / 2.4); i++) {
-    const q = b.random, d = vec.unit([q() - 0.5, q() - 0.25, q() - 0.5]), p = vec.add(c, d, r * (0.5 + 0.5 * q())), size = r * (0.16 + 0.12 * q()) * (b.detail > 1 ? 1 : 1.5), side = vec.unit(vec.cross(d, [q() - 0.5, q(), q() - 0.5])), v = vec.cross(d, side), flower = q() < share && d[1] > -0.1, at = (x: number, y: number) => vec.add(vec.add(p, side, x * size), v, y * size), k = 0.6 + 0.5 * q();
-    b.face("leaf", flower ? [at(-0.6, -0.4), at(0.1, -0.7), at(0.7, 0), at(0.2, 0.7), at(-0.5, 0.5)] : [at(-0.55, -0.7), at(0.55, -0.6), at(0.25, 1.2)], (flower ? [0, 1, 2, 3, 4] : [0, 1, 2]).map(() => [0.5, 0.5] as const), flower ? times(bloom, k) : times([0.26, 0.4, 0.13], k * (0.7 + 0.5 * Math.max(0, d[1]))), vec.unit(vec.add(d, UP, 0.5)));
+const flat4 = [0, 1, 2, 3].map(() => [0.5, 0.5] as const);
+/** One leaf: folded along its rib, pointed, and bent down by its own weight. */
+function leaf(b: Batch, from: V3, way: V3, up: V3, long: number, wide: number, tint: Tint, droop = 0.35, fold = 0.3) {
+  const side = vec.unit(vec.cross(way, up)), lift = vec.unit(vec.cross(side, way)), rib = (t: number) => vec.add(vec.add(from, way, long * t), lift, -droop * long * t * t), edge = (t: number, w: number, s: number) => vec.add(vec.add(rib(t), side, s * w * wide), lift, fold * w * wide), pale = times(tint, 1.25), dark = times(tint, 0.72), fine = b.detail > 1 && long > 0.09;
+  for (const s of [1, -1]) {
+    const n = vec.unit(vec.add(lift, side, -s * fold)), put = (points: V3[], tints: Tint[]) => b.face("leaf", s > 0 ? points : [...points].reverse(), flat4.slice(0, points.length), s > 0 ? tints : [...tints].reverse(), n);
+    if (fine) { put([rib(0), edge(0.3, 0.5, s), rib(0.45)], [dark, tint, dark]); put([rib(0.45), edge(0.3, 0.5, s), edge(0.68, 0.42, s), rib(0.8)], [dark, tint, pale, tint]); put([rib(0.8), edge(0.68, 0.42, s), rib(1)], [tint, pale, pale]); } else put([rib(0), edge(0.42, 0.5, s), rib(1)], [dark, tint, pale]);
   }
+}
+/** Five petals round a yellow eye. */
+function blossom(b: Batch, c: V3, out: V3, size: number, tint: Tint) {
+  const x = vec.unit(vec.cross(Math.abs(out[1]) > 0.9 ? [1, 0, 0] : UP, out)), y = vec.cross(out, x), at = (a: number, r: number, h: number) => vec.add(vec.add(vec.add(c, x, Math.cos(a) * r * size), y, Math.sin(a) * r * size), out, h * size), turn = b.random() * 6, n = b.detail > 1 ? 5 : 1;
+  if (n === 1) { b.face("leaf", [0, 1, 2, 3].map((i) => at(turn + i * 1.571, 0.85, 0.1)), flat4, tint, out); return; }
+  for (let i = 0; i < n; i++) { const a = turn + (i / n) * Math.PI * 2; b.face("leaf", [at(a, 0.1, 0), at(a - 0.52, 0.72, 0.2), at(a, 1, 0.12), at(a + 0.52, 0.72, 0.2)], flat4, [times(tint, 0.7), tint, times(tint, 1.1), tint], out); }
+  b.face("leaf", [0, 1, 2, 3].map((i) => at(i * 1.571, 0.2, 0.16)), flat4, [0.62, 0.42, 0.08], out);
+}
+/** A round plant: leaves on every side, the lower ones in shade, and flowers where light falls. */
+function leaves(b: Batch, c: V3, r: number, n: number, bloom: Tint, share = 0.2, flat = 1) {
+  const count = b.detail > 1 ? n : Math.round(n / 2.2), big = b.detail > 1 ? 1 : 1.45;
+  for (let i = 0; i < count; i++) {
+    const q = b.random, d = vec.unit([q() - 0.5, (q() - 0.3) * 0.9, q() - 0.5]), k = q() ** 0.6, p = vec.add(c, [d[0], d[1] * flat, d[2]], r * (0.35 + 0.5 * k)), light = (0.45 + 0.55 * k) * (0.7 + 0.45 * Math.max(0, d[1])) * (0.8 + 0.4 * q());
+    if (q() < share && d[1] > 0) { blossom(b, vec.add(c, [d[0], d[1] * flat, d[2]], r * 1.03), vec.unit(vec.add(d, UP, 0.4)), r * 0.16 * big, times(bloom, 0.75 + 0.35 * q())); continue; }
+    const way = vec.unit([d[0] + (q() - 0.5) * 0.9, d[1] * 0.6 + (q() - 0.4) * 0.5, d[2] + (q() - 0.5) * 0.9]), up = vec.unit(vec.add(d, UP, 0.9));
+    if (Math.abs(vec.dot(way, up)) > 0.96) continue;
+    leaf(b, p, way, up, r * (0.36 + 0.2 * q()) * big, r * (0.24 + 0.1 * q()) * big, times([0.15 + 0.05 * q(), 0.26, 0.07], light * 1.15));
+  }
+}
+function bed(b: Batch, o: V3, turn: number): Place {
+  const p = place(o, turn), w = 2.3, d = 0.86, nx = b.detail > 1 ? 26 : 8, nz = b.detail > 1 ? 10 : 4, seed = b.random() * 50;
+  for (const z of [-1, 1]) for (const y of [-1, 0, 1]) b.block("board", p.at(0, 0.03 + y * 0.135, (z * d) / 2), [w, 0.13, 0.035], p.x, UP, { tint: wood(b, 0.5, 0.8), loose: 0.006 });
+  for (const x of [-1, 1]) { for (const y of [-1, 0, 1]) b.block("board", p.at((x * w) / 2, 0.03 + y * 0.135, 0), [0.035, 0.13, d], p.x, UP, { tint: wood(b, 0.5, 0.8) }); for (const z of [-1, 1]) b.beam("board", p.at(x * (w / 2 - 0.05), -0.16, z * (d / 2 - 0.05)), p.at(x * (w / 2 - 0.05), 0.29, z * (d / 2 - 0.05)), 0.06, 0.06, { tint: wood(b, 0.45, 0.65) }); }
+  const at = (i: number, j: number): V3 => { const x = (i / nx - 0.5) * (w - 0.03), z = (j / nz - 0.5) * (d - 0.03); return p.at(x, 0.165 + 0.035 * Math.cos(z * 24) * (b.detail > 1 ? 1 : 0.2) + (b.detail > 1 ? 0.05 : 0.02) * (noise3(x * 9 + seed, 1, z * 9, 83) - 0.5), z); }, tone = (i: number, j: number): Tint => times([0.095, 0.062, 0.04], 0.65 + 0.75 * noise3(i * 1.7 + seed, 2, j * 1.7, 84));
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) b.face("leaf", [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)], flat4, [tone(i, j), tone(i, j + 1), tone(i + 1, j + 1), tone(i + 1, j)]);
+  return p;
+}
+/** Loose outer leaves that lie open, and tighter ones round the head. */
+function cabbage(b: Batch, o: V3, s: number) {
+  const q = b.random, start = q() * 6;
+  ball(b, vec.add(o, UP, 0.075 * s), 0.085 * s, [0.3, 0.42, 0.17]);
+  for (const [n, rise, long, wide, tint] of [[7, 0.32, 0.23, 0.21, [0.13, 0.25, 0.15]], [5, 0.85, 0.17, 0.17, [0.2, 0.34, 0.17]], [4, 1.7, 0.135, 0.14, [0.28, 0.42, 0.19]]] as const) for (let i = 0; i < n; i++) { const a = start + rise * 3 + (i / n) * Math.PI * 2 + 0.3 * q(), out: V3 = [Math.cos(a), 0, Math.sin(a)], way = vec.unit(vec.add(out, UP, rise)); leaf(b, vec.add(o, out, 0.025), way, vec.unit(vec.add(UP, out, -rise)), long * s * (0.9 + 0.2 * q()), wide * s, times(tint, 0.85 + 0.35 * q()), rise > 1 ? -0.45 : 0.25, 0.45); }
+}
+/** A white shaft and a fan of long leaves that fold over. */
+function leek(b: Batch, o: V3, s: number) {
+  const q = b.random, a = q() * 3, n = b.detail > 1 ? 6 : 4;
+  b.log("leaf", vec.add(o, UP, -0.02), vec.add(o, UP, 0.09 * s), 0.014 * s, { sides: b.detail > 1 ? 7 : 4, ends: false, tint: [0.55, 0.6, 0.42] });
+  for (let i = 0; i < n; i++) { const e = i % 2 ? 1 : -1, t = 0.25 + 0.75 * (i / n), out: V3 = [Math.cos(a + 0.3 * q()) * e, 0, Math.sin(a + 0.3 * q()) * e], way = vec.unit(vec.add(vec.add([0, 0, 0], out, 0.75 * (1.15 - t)), UP, 1)); leaf(b, vec.add(o, UP, 0.07 * s), way, vec.unit(vec.add(UP, out, -1.2)), (0.24 + 0.12 * q()) * s, 0.034 * s, times([0.12, 0.23, 0.12], 0.8 + 0.4 * q()), 0.5 + 0.4 * q(), 0.5); }
+}
+/** A pole with beans that climb round it. */
+function beans(b: Batch, foot: V3, tip: V3, high: number) {
+  const q = b.random, way = vec.unit(vec.sub(tip, foot)), long = vec.length(vec.sub(tip, foot)), x = vec.unit(vec.cross(way, [1, 0, 0.3])), y = vec.cross(way, x), n = b.detail > 1 ? 54 : 22;
+  b.log("board", vec.add(foot, way, -0.15), vec.add(foot, way, long + 0.12), 0.014, { sides: 5, tint: wood(b, 0.6, 0.85) });
+  for (let i = 0; i < n; i++) { const t = (i + q()) / n, a = t * 22 + q() * 2.4, out = vec.add(vec.add([0, 0, 0], x, Math.cos(a)), y, Math.sin(a)), at = vec.add(vec.add(foot, way, long * high * t), out, 0.03 + 0.03 * q()), size = (0.13 - 0.05 * t) * (0.75 + 0.5 * q()) * (b.detail > 1 ? 1 : 1.4); if (q() < 0.12) blossom(b, vec.add(at, out, 0.04), vec.unit(out), 0.022, [0.62, 0.12, 0.08]); else leaf(b, at, vec.unit(vec.add(out, UP, 0.15 - 0.6 * q())), vec.unit(vec.add(UP, out, 0.5)), size, size * 0.85, times([0.12 + 0.05 * q(), 0.25, 0.06], 0.7 + 0.5 * q()), 0.4); }
 }
 
 // ---- What moves

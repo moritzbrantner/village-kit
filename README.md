@@ -77,7 +77,7 @@ To add a style, add an entry to `src/styles.ts` and its photographs to `scripts/
 - A village needs gentle land. The kit shapes its own hills, and `village()` does not take the ground of your game yet.
 - A whole village takes a few seconds to build. Do it ahead of time in a game.
 - The washing in the files hangs still. Call `cloth()` to move it.
-- The kit has no people and no animals. Beds, crops and trees come from other kits and are here as dressing. The land, the grass and the far woods belong to the page and not to the files.
+- The kit has no people and no animals. Trees and bushes come from vegetation-kit and are here as dressing. The land, the grass and the far woods belong to the page and not to the files.
 
 ## Build it
 
@@ -90,4 +90,4 @@ bunx asset-kit serve
 
 ## Credits
 
-Code and models are MIT. Finishes are made from photographs by [ambientCG](https://ambientcg.com) and [Poly Haven](https://polyhaven.com) (CC0). Beds, crops and yard pieces come from asset-tooling's village garden (MIT, with bark by Quaternius and scans by Poly Haven, CC0). Trees and bushes come from [vegetation-kit](https://github.com/moritzbrantner/vegetation-kit) (MIT, with scans by ambientCG and bark by Quaternius, CC0). The painted land of the showcase started in [castle-kit](https://github.com/moritzbrantner/castle-kit). Skies and ground come with [asset-kit-core](https://github.com/moritzbrantner/asset-kit-core), which also makes the page, the export and the checks.
+Code and models are MIT. Finishes are made from photographs by [ambientCG](https://ambientcg.com) and [Poly Haven](https://polyhaven.com) (CC0). Trees and bushes come from [vegetation-kit](https://github.com/moritzbrantner/vegetation-kit) (MIT, with scans by ambientCG and bark by Quaternius, CC0). The painted land of the showcase started in [castle-kit](https://github.com/moritzbrantner/castle-kit). Skies and ground come with [asset-kit-core](https://github.com/moritzbrantner/asset-kit-core), which also makes the page, the export and the checks.

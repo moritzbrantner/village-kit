@@ -85,7 +85,7 @@ function courses(b: Batch, { plane, shape }: Patch, cover: Cover, { wear, tint =
     const from = Math.min(...spans.map((s) => s[0]), ...(bend ? all.filter((c) => c[1] > t && c[1] < t1).map((c) => c[0]) : [])), to = Math.max(...spans.map((s) => s[1]), ...(bend ? all.filter((c) => c[1] > t && c[1] < t1).map((c) => c[0]) : []));
     const width = () => (pan ? 0.215 : 0.2 + 0.24 * r() * r() + 0.06) * coarse;
     for (let s = Math.floor(from / (0.215 * coarse)) * 0.215 * coarse - (pan ? 0 : r() * 0.2); s < to;) {
-      const w = width(), s1 = s + w, tone = r();
+      const w = width(), s1 = s + w, tone = 0.5 + (r() - 0.5) * (b.detail > 1 ? 1 : b.detail ? 0.6 : 0.3); // One large tile stands for several, so its shade is nearer to their mean.
       const mine: Tint = pan ? times(tint, [0.62 + 0.38 * tone, 0.6 + 0.34 * tone + 0.1 * r(), 0.6 + 0.3 * tone]) : times(tint, [0.55 + 0.42 * tone, 0.55 + 0.4 * tone, 0.52 + 0.36 * tone + 0.1 * r()]);
       const lost = r() < Math.max(0, wear - 0.45) * 0.1, slip = r() < wear * 0.05 ? r() * 0.12 : 0, skew = (r() - 0.5) * (pan ? 0.012 : 0.02) * (1 + wear), thick = (pan ? 0.02 : 0.014 + 0.016 * r()) * Math.sqrt(coarse), gap = b.detail > 1 ? 0.004 : 0;
       if (!lost) {
@@ -184,7 +184,7 @@ function skins(b: Batch, p: HousePlan, folds: Edge[], cover: "thatch" | "turf", 
       const age = ([x, z]: Point) => wear * 0.9 + (noise3(x * 0.6, number, z * 0.6, 45) - 0.5) * 0.7 + (noise3(x * 2.4, number, z * 2.4, 47) - 0.5) * 0.12 - 0.5;
       const show = (role: "aged" | "cover", part: Point[]) => { if (part.length < 3) return; const s = b.span[role], pts = part.map(corner); b.face(role, pts.map((c) => c[0]), part.map((c) => { const [u, v] = q.flat(c); return [u / s, v / s] as const; }), part.map(([x, z]) => times(tint, (role === "aged" && cover === "thatch" ? 1.75 : 1) * (0.86 + 0.14 * noise3(x * 0.35, 3, z * 0.35, 46)))), pts.map((c) => c[1])); };
       const ages = loop.map(age);
-      if (ages.every((a) => a >= 0) || ages.every((a) => a < 0) || !b.detail) show(ages[0] >= 0 ? "aged" : "cover", loop);
+      if (ages.every((a) => a >= 0) || ages.every((a) => a < 0)) show(ages[0] >= 0 ? "aged" : "cover", loop);
       else for (let i = 1; i + 1 < loop.length; i++) { const t = [loop[0], loop[i], loop[i + 1]], n = [ages[0], ages[i], ages[i + 1]]; show("aged", split(t, n, 1)); show("cover", split(t, n, -1)); }
     }
     // The edge: straw cut square, or sods held by a log.
