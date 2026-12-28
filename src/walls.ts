@@ -15,6 +15,8 @@ export type Dressing = {
   layout: Layout; frame: Frame; folds: Edge[]; ground: Ground;
   /** The batch for each storey, and the one for the roof. */
   storey(s: number): Batch; roof: Batch;
+  /** The part that holds the floor over a storey. It comes off together with what stands on it. */
+  over(s: number): Batch;
   /** 0 is new, 1 is run down. */
   wear: number; seed: number;
   /** Colour of the walls, of the doors and shutters, and of the window frames. */
@@ -73,8 +75,9 @@ export function skin(d: Dressing) {
     const b = d.storey(w.storey), holes = w.openings.map((o) => [hole(o)] as [Point[]]), pure = pureGable(l, w), coped = p.options.verge < 0 && w.roof && w.top.length > 1;
     const solid = holes.length ? clip.difference(wallShape(w, w.y0, coped ? 0 : -0.01), ...holes) : wallShape(w, w.y0, coped ? 0 : -0.01);
     if (style.build === "frame") {
-      const n = d.seed % 97;
-      sheet(b, w, "wall", -0.035, solid, { tint, size: 0.4, patch: { role: "worn", tint: times(tint, 0.94), where: (u, v) => { const [x, , z] = onWall(w, u, 0), low = Math.max(0, 1 - (v - w.y0) / 1.1) * (w.storey ? 0.12 : 0.3); return noise3(x * 0.9 + n, v * 0.9, z * 0.9, 61) * 0.7 + noise3(x * 3.1, v * 3.1 + n, z * 3.1, 62) * 0.3 + low - (1.12 - 0.62 * d.wear); } } });
+      // The plaster ends inside its corner posts and its sill, whose edges are taken off.
+      const n = d.seed % 97, box = (u0: number, u1: number, v0: number, v1: number): [Point[]] => [[[u0, v0], [u1, v0], [u1, v1], [u0, v1]]], e = 0.05;
+      sheet(b, w, "wall", -0.035, clip.difference(solid, box(-1, e, w.y0 - 1, 40), box(w.length - e, w.length + 1, w.y0 - 1, 40), box(-1, w.length + 1, w.y0 - 1, w.y0 + e)), { tint, size: 0.4, patch: { role: "worn", tint: times(tint, 0.94), where: (u, v) => { const [x, , z] = onWall(w, u, 0), low = Math.max(0, 1 - (v - w.y0) / 1.1) * (w.storey ? 0.12 : 0.3); return noise3(x * 0.9 + n, v * 0.9, z * 0.9, 61) * 0.7 + noise3(x * 3.1, v * 3.1 + n, z * 3.1, 62) * 0.3 + low - (1.12 - 0.62 * d.wear); } } });
       for (const o of w.openings) reveal(b, w, o.kind === "door" || !o.arch ? "timber" : "wall", hole(o), -0.035, -t, white);
     } else if (style.build === "log") logs(d, b, w);
     else {
@@ -127,7 +130,7 @@ function dormer(d: Dressing, r: Range) {
 function timbers(d: Dressing) {
   const { layout: l, frame: f } = d, p = l.plan, frame = l.style.build === "frame", r = d.storey(0).random;
   const tone = (): Tint => { const k = 0.8 + 0.3 * r(); return blend([k, k, k], [k * 0.86, k * 0.88, k * 0.92], d.wear * 0.8); };
-  const batch = (m: Member) => (m.storey > 8 ? d.roof : d.storey(m.storey));
+  const batch = (m: Member) => (m.storey > 8 ? d.roof : m.kind === "joist" || m.kind === "summer" && !m.wall ? d.over(m.storey) : d.storey(m.storey));
   for (const m of f.members.values()) {
     if (m.stone || m.kind === "footing" || m.kind === "pier" || m.kind === "lintel") continue;
     const b = batch(m), role: Role = m.wall && frame ? "timber" : "board", rough = frame && m.wall ? 0.012 : 0.008;
@@ -360,11 +363,11 @@ function window(d: Dressing, b: Batch, w: Wall, o: Opening) {
 }
 /** Flat boards round an opening in a log wall. They cover the ends of the logs and let them settle. */
 function surround(d: Dressing, b: Batch, w: Wall, o: Opening) {
-  const a = alongOf(w), up: V3 = [0, 1, 0], z = 0.045, k = 0.13, h = o.high - o.low, y = (o.low + o.high) / 2, block = (u: number, v: number, x: number, yy: number, zz = 0.05, tint = d.paint) => b.block("paint", onWall(w, u, v, z), [x, yy, zz], a, up, { tint, bevel: 0.01 });
+  const a = alongOf(w), up: V3 = [0, 1, 0], z = -0.03, k = 0.13, h = o.high - o.low, y = (o.low + o.high) / 2, block = (u: number, v: number, x: number, yy: number, zz = 0.2, tint = d.paint) => b.block("paint", onWall(w, u, v, z), [x, yy, zz], a, up, { tint, bevel: 0.01 });
   for (const s of [-1, 1]) block(o.u + s * (o.wide / 2 + k / 2 - 0.02), y, k, h + 0.02);
   block(o.u, o.high + k / 2, o.wide + 2 * k + 0.02, k);
-  if (b.detail > 1) block(o.u, o.high + k + 0.025, o.wide + 2 * k + 0.12, 0.05, 0.11, times(d.frames, 0.95));
-  if (o.kind === "window") block(o.u, o.low - 0.045, o.wide + 2 * k + 0.08, 0.09, 0.11);
+  if (b.detail > 1) block(o.u, o.high + k + 0.025, o.wide + 2 * k + 0.12, 0.05, 0.27, times(d.frames, 0.95));
+  if (o.kind === "window") block(o.u, o.low - 0.045, o.wide + 2 * k + 0.08, 0.09, 0.27);
 }
 function shutters(d: Dressing, b: Batch, w: Wall, o: Opening) {
   const { style } = d.layout, half = o.wide / 2;

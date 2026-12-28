@@ -18,7 +18,7 @@ import type { Shop } from "./shop.ts";
 import { type Cover, grass, terrain, type Tree, woods } from "./terrain.ts";
 import { water } from "./water.ts";
 
-const trees = ["tree.apple", "tree.pear", "tree.plum"], tall = ["tree.oak", "tree.birch", "tree.oak-young", ...trees], hedge = ["bush.hawthorn-1", "bush.hawthorn-2", "bush.hazel-1", "bush.elder-1"];
+const trees = ["tree.apple", "tree.pear"], tall = ["tree.oak", "tree.birch", ...trees], hedge = ["bush.hawthorn-1", "bush.hawthorn-1", "bush.elder-1"];
 type Put = { key: string; at: Point; turn: number; size: number };
 /** The level of a piece to use at a distance, as its file says. */
 export const levelAt = (stage: Stage, key: string, d: number) => { const { files } = stage.piece(key); return files.findLast((f, i) => (f.distance ?? (f.level === "impostor" ? Infinity : i * 32)) <= d)?.level ?? "lod0"; };
@@ -105,7 +105,7 @@ export async function settlement(stage: Stage, style: Style, shop: Shop, options
     put(r.pick(hedge), [x, z], r() * 7, r.range(0.8, 1.35));
   }
   const sets = new Map<string, THREE.Matrix4[]>(), up = new THREE.Vector3(0, 1, 0);
-  for (const p of puts) { const d = Math.hypot(p.at[0] - eye[0], p.at[1] - eye[1]), level = levelAt(stage, p.key, d / (trees.includes(p.key) || tall.includes(p.key) ? 1.3 : 1.6)), k = `${p.key}|${level}`; sets.set(k, [...(sets.get(k) ?? []), new THREE.Matrix4().compose(new THREE.Vector3(p.at[0], v.ground(...p.at) - 0.03, p.at[1]), new THREE.Quaternion().setFromAxisAngle(up, p.turn), new THREE.Vector3().setScalar(p.size))]); }
+  for (const p of puts) { const d = Math.hypot(p.at[0] - eye[0], p.at[1] - eye[1]), level = levelAt(stage, p.key, d / (trees.includes(p.key) || tall.includes(p.key) ? 2 : 1.6)), k = `${p.key}|${level}`; sets.set(k, [...(sets.get(k) ?? []), new THREE.Matrix4().compose(new THREE.Vector3(p.at[0], v.ground(...p.at) - 0.03, p.at[1]), new THREE.Quaternion().setFromAxisAngle(up, p.turn), new THREE.Vector3().setScalar(p.size))]); }
   for (const group of await Promise.all([...sets].map(([k, places]) => copies(stage, ...(k.split("|") as [string, string]), places)))) object.add(group);
   const far: Tree[] = [];
   for (let i = 0; i < 40_000 && far.length < 3600; i++) {

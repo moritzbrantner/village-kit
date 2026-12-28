@@ -28,7 +28,7 @@ export async function field(stage: Stage, ground: Ground, o: FieldOptions) {
     const a = r() * 7, d = clear + 46 * r(), x = Math.cos(a) * d, z = Math.sin(a) * d, s = Math.abs((x - o.from[0]) * ahead[1] - (z - o.from[1]) * ahead[0]), t = (x - o.from[0]) * ahead[0] + (z - o.from[1]) * ahead[1];
     if ((t > -4 && t < l + clear * 0.6 && s < 5 + t * 0.6) || o.keepOff?.(x, z) || (o.bare?.(x, z) ?? 0) > 0.3 || stand.some((p) => Math.hypot(p[0] - x, p[1] - z) < 6)) continue;
     stand.push([x, z]);
-    const k = ((key) => `${key}|${levelAt(stage, key, Math.hypot(x - o.from[0], z - o.from[1]) / 1.4)}`)(r.pick(["tree.oak", "tree.birch", "tree.apple", "tree.pear", "tree.oak-young", "bush.hawthorn-1", "bush.elder-1"]));
+    const k = ((key) => `${key}|${levelAt(stage, key, Math.hypot(x - o.from[0], z - o.from[1]) / 3)}`)(r.pick(["tree.oak", "tree.birch", "tree.apple", "tree.pear", "bush.hawthorn-1", "bush.elder-1"]));
     sets.set(k, [...(sets.get(k) ?? []), new THREE.Matrix4().compose(new THREE.Vector3(x, ground(x, z) - 0.04, z), new THREE.Quaternion().setFromAxisAngle(up, r() * 7), new THREE.Vector3().setScalar(r.range(0.85, 1.2)))]);
   }
   for (const g of await Promise.all([...sets].map(([k, places]) => copies(stage, ...(k.split("|") as [string, string]), places)))) object.add(g);
