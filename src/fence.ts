@@ -37,8 +37,8 @@ export function fence(line: Point[], ground: Ground, kind: FenceKind, gaps: Gap[
   return { kind, posts, bays, gates, high };
 }
 
-export type FenceLook = { tint?: Tint; wear?: number };
-export function drawFence(b: Batch, f: Fence, ground: Ground, { tint = white, wear = 0.3 }: FenceLook = {}) {
+export type FenceLook = { tint?: Tint; wear?: number; /** Only ever seen from far away: fewer rods and no worked edges. */ far?: boolean };
+export function drawFence(b: Batch, f: Fence, ground: Ground, { tint = white, wear = 0.3, far = false }: FenceLook = {}) {
   const r = b.random, fine = b.detail > 1, p3 = (p: Point, y: number): V3 => [p[0], y, p[1]], grey = (k: number): Tint => blend([k, k * 0.95, k * 0.9], [k * 0.82, k * 0.82, k * 0.82], wear);
   const lean = (): V3 => [(r() - 0.5) * 0.1 * wear, 0, (r() - 0.5) * 0.1 * wear], tops = new Map<Post, V3>();
   if (f.kind !== "dry-wall") for (const p of f.posts) {
@@ -54,21 +54,21 @@ export function drawFence(b: Batch, f: Fence, ground: Ground, { tint = white, we
       for (const h of [0.3, 0.8]) b.beam("paint", at(a, h), at(e, h), 0.045, 0.08, { tint: times(tint, 0.92) });
       for (const q of boards) { if (r() < Math.max(0, wear - 0.5) * 0.25) continue; const c = vec.add(p3(q.at, 0), side, 0.0), k = 0.93 + 0.1 * r(), top = q.top - 0.06, w = 0.082, x = (u: number, y: number, z: number) => vec.add(vec.add([c[0], y, c[2]], along, u), side, z), y = [0, 1, 0] as V3; b.block("paint", x(0, (q.foot + top) / 2, 0), [w, top - q.foot, 0.022], along, y, { tint: times(tint, k), bevel: 0.004 }); for (const s of [1, -1]) { const t = [x(-w / 2, top, 0.011 * s), x(w / 2, top, 0.011 * s), x(0, top + 0.07, 0.011 * s)]; b.face("paint", s > 0 ? t : t.reverse(), [[0, 0], [0.08, 0], [0.04, 0.06]], times(tint, k)); } }
     } else if (f.kind === "rail") {
-      for (const h of [0.35, 0.68, 1.0]) { const j = () => (r() - 0.5) * 0.07, over = vec.add([0, 0, 0], along, 0.13), o = (r() < 0.5 ? 1 : -1) * 0.02; b.beam("board", vec.add(vec.sub(p3(a.at, a.top - f.high + h + j()), over), side, o), vec.add(vec.add(p3(e.at, e.top - f.high + h + j()), over), side, -o), 0.055, 0.1, { rough: 0.018, tint: grey(0.66 + 0.24 * r()), bevel: 0.015 }); }
+      for (const h of [0.35, 0.68, 1.0]) { const j = () => (r() - 0.5) * 0.07, over = vec.add([0, 0, 0], along, 0.13), o = (r() < 0.5 ? 1 : -1) * 0.02; b.beam("board", vec.add(vec.sub(p3(a.at, a.top - f.high + h + j()), over), side, o), vec.add(vec.add(p3(e.at, e.top - f.high + h + j()), over), side, -o), 0.055, 0.1, { rough: far ? 0 : 0.018, tint: grey(0.66 + 0.24 * r()), bevel: far ? 0 : 0.015 }); }
     } else if (f.kind === "wattle") {
-      for (const q of boards) b.log("board", p3(q.at, q.foot), p3(q.at, q.top + 0.06 + 0.06 * r()), 0.02, { sides: fine ? 5 : 4, tint: grey(0.5 + 0.2 * r()), taper: 0.8 });
+      for (const q of boards) b.log("board", p3(q.at, q.foot), p3(q.at, q.top + 0.06 + 0.06 * r()), far ? 0.026 : 0.02, { sides: far ? 3 : fine ? 5 : 4, tint: grey(0.5 + 0.2 * r()), taper: 0.8 });
       // Each withy goes in front of one stake and behind the next, and the one above it the other way round.
-      const rows = fine ? 15 : 7, stakes = [{ at: a.at, y: a.top - f.high }, ...boards.map((q) => ({ at: q.at, y: Math.max(q.top - f.high, ground(...q.at)) })), { at: e.at, y: e.top - f.high }];
-      for (let k = 0; k < rows; k++) { const h = 0.07 + ((f.high - 0.12) * k) / (rows - 1), c = grey(0.55 + 0.35 * r()); for (let i = 0; i + 1 < stakes.length; i++) { const s = (i + k) % 2 ? 1 : -1, v = (q: (typeof stakes)[0], o: number) => vec.add(p3(q.at, q.y + h + (r() - 0.5) * 0.015), side, o * 0.03); b.log("board", v(stakes[i], s), v(stakes[i + 1], -s), fine ? 0.017 : 0.036, { sides: fine ? 5 : 4, tint: c, ends: false }); } }
+      const rows = fine ? 15 : far ? 5 : 7, stakes = [{ at: a.at, y: a.top - f.high }, ...boards.map((q) => ({ at: q.at, y: Math.max(q.top - f.high, ground(...q.at)) })), { at: e.at, y: e.top - f.high }];
+      for (let k = 0; k < rows; k++) { const h = 0.07 + ((f.high - 0.12) * k) / (rows - 1), c = grey(0.55 + 0.35 * r()); for (let i = 0; i + 1 < stakes.length; i++) { const s = (i + k) % 2 ? 1 : -1, v = (q: (typeof stakes)[0], o: number) => vec.add(p3(q.at, q.y + h + (r() - 0.5) * 0.015), side, o * 0.03); b.log("board", v(stakes[i], s), v(stakes[i + 1], -s), fine ? 0.017 : far ? 0.055 : 0.036, { sides: far ? 3 : fine ? 5 : 4, tint: c, ends: false }); } }
     } else {
       // Dry stone: two faces that lean together, courses that follow the ground, and a row of stones on edge.
       const n = fine ? 5 : 3, batter = (h: number) => 0.6 - 0.2 * h, step = (f.high - 0.22) / n, y = (u: number) => ground(a.at[0] + along[0] * u, a.at[1] + along[2] * u);
       for (let c = -1; c < n; c++) for (let u = -(0.2 * r()); u < l;) {
         const w = Math.min(l + 0.05 - u, (0.24 + 0.34 * r()) * (fine ? 1 : 1.9)), h = (c + 0.5) * step, k = 0.62 + 0.4 * r(), m = u + w / 2;
-        if (w > 0.06) b.block("base", [a.at[0] + along[0] * m, y(m) + h, a.at[1] + along[2] * m], [w * 1.0, step * (0.98 + 0.1 * r()), batter(h / f.high) + 0.06 * r()], vec.unit([along[0], (y(m + 0.3) - y(m - 0.3)) / 0.6, along[2]]), [0, 1, 0], { bevel: 0.03, loose: 0.035, tint: [k, k * 0.98, k * 0.93] });
+        if (w > 0.06) b.block("base", [a.at[0] + along[0] * m, y(m) + h, a.at[1] + along[2] * m], [w * 1.0, step * (0.98 + 0.1 * r()), batter(h / f.high) + 0.06 * r()], vec.unit([along[0], (y(m + 0.3) - y(m - 0.3)) / 0.6, along[2]]), [0, 1, 0], { bevel: far ? 0 : 0.03, loose: 0.035, tint: [k, k * 0.98, k * 0.93] });
         u += w;
       }
-      for (let u = 0.05; u < l;) { const w = (0.09 + 0.08 * r()) * (fine ? 1 : 2.4), k = 0.66 + 0.36 * r(), turn = 0.12 + (r() - 0.5) * 0.2, way0 = vec.unit([along[0], turn, along[2]]); b.block("base", [a.at[0] + along[0] * u, y(u) + f.high - 0.12, a.at[1] + along[2] * u], [w, 0.24 + 0.08 * r(), 0.4], way0, vec.cross(side, way0), { bevel: 0.025, loose: 0.03, tint: [k, k * 0.98, k * 0.94] }); u += w * 1.05; }
+      for (let u = 0.05; u < l;) { const w = (0.09 + 0.08 * r()) * (fine ? 1 : 2.4), k = 0.66 + 0.36 * r(), turn = 0.12 + (r() - 0.5) * 0.2, way0 = vec.unit([along[0], turn, along[2]]); b.block("base", [a.at[0] + along[0] * u, y(u) + f.high - 0.12, a.at[1] + along[2] * u], [w, 0.24 + 0.08 * r(), 0.4], way0, vec.cross(side, way0), { bevel: far ? 0 : 0.025, loose: 0.03, tint: [k, k * 0.98, k * 0.94] }); u += w * 1.05; }
     }
   }
 }

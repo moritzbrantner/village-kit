@@ -45,7 +45,7 @@ const boxRing = (b: { x0: number; z0: number; x1: number; z1: number }): Point[]
 export function rooms(d: Dressing) {
   const { layout: l } = d, { plan: p, style } = l, most = Math.max(...p.ranges.map((r) => r.walls.length));
   for (let s = 0; s <= most; s++) {
-    const plan = p.floor(Math.min(s, most - 1)), b = s ? d.storey(s - 1) : d.storey(0), y = s * p.storey, wells = [...l.stairs.filter((q) => Number(q.to.split(".")[0]) === s).map((q) => boxRing(q.well)), ...l.hearths.filter((h) => h.storeys >= s && s).map((h) => { const wx = Math.abs(h.way[0]) > 0.5 ? h.flue[0] : h.flue[1], wz = Math.abs(h.way[0]) > 0.5 ? h.flue[1] : h.flue[0]; return boxRing({ x0: h.at[0] - wx / 2, x1: h.at[0] + wx / 2, z0: h.at[1] - wz / 2, z1: h.at[1] + wz / 2 }); })];
+    const plan = p.floor(Math.min(s, most - 1)), b = s ? d.over(s - 1) : d.storey(0), y = s * p.storey, wells = [...l.stairs.filter((q) => Number(q.to.split(".")[0]) === s).map((q) => boxRing(q.well)), ...l.hearths.filter((h) => h.storeys >= s && s).map((h) => { const wx = Math.abs(h.way[0]) > 0.5 ? h.flue[0] : h.flue[1], wz = Math.abs(h.way[0]) > 0.5 ? h.flue[1] : h.flue[0]; return boxRing({ x0: h.at[0] - wx / 2, x1: h.at[0] + wx / 2, z0: h.at[1] - wz / 2, z1: h.at[1] + wz / 2 }); })];
     if ((l.use === "church" || l.use === "barn") && s) continue;
     const whole: Shape = plan.map((r) => [r]), shape = wells.length ? clip.difference(whole, ...wells.map((r) => [r] as [Point[]])) : whole, role: Role = s ? "board" : style.build === "frame" || style.build === "log" ? "board" : "block";
     // Boards, a hand and a half wide.

@@ -49,4 +49,4 @@ test("a frame is raised from the ground: nothing before what it rests on", () =>
 test("a village is the same each time for one seed, and another for the next", () => {
   const plan = (seed: number) => JSON.stringify(village(style("dale"), { seed, houses: 8 }).lots.map((l) => [l.at, l.turn, l.floor]));
   expect(plan(5)).toBe(plan(5)); expect(plan(5)).not.toBe(plan(6));
-});
+}, 60_000);

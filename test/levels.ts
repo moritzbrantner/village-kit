@@ -5,7 +5,8 @@ import * as THREE from "three";
 import { home, homes } from "../src/pieces.ts";
 import { plain, style } from "../src/styles.ts";
 
-const SIZE = 72;
+// Fine enough that a glazing bar does not count for much more than its width.
+const SIZE = 216, PATCH = 24;
 type Picture = { colour: Float32Array; depth: Float32Array };
 const views: [string, THREE.Matrix4][] = [["front", new THREE.Matrix4()], ["right", new THREE.Matrix4().makeRotationY(-Math.PI / 2)], ["back", new THREE.Matrix4().makeRotationY(Math.PI)], ["above", new THREE.Matrix4().makeRotationX(Math.PI / 2)]];
 function draw(model: THREE.Object3D, turn: THREE.Matrix4, box: THREE.Box3): Picture {
@@ -34,14 +35,14 @@ function draw(model: THREE.Object3D, turn: THREE.Matrix4, box: THREE.Box3): Pict
   return { colour, depth };
 }
 const eye = (n: number) => Math.max(0, n) ** (1 / 2.2);
-/** How much of the outline differs, and how far the colours lie apart in patches of eight by eight points. */
+/** How much of the outline differs, and how far the colours lie apart in patches of a ninth of the picture. */
 export function compare(a: Picture, b: Picture) {
   let out = 0, all = 0, worst = 0, sum = 0, patches = 0;
   for (let i = 0; i < a.depth.length; i++) { const p = a.depth[i] > -Infinity, q = b.depth[i] > -Infinity; if (p || q) all++; if (p !== q) out++; }
-  for (let y = 0; y < SIZE; y += 8) for (let x = 0; x < SIZE; x += 8) {
+  for (let y = 0; y < SIZE; y += PATCH) for (let x = 0; x < SIZE; x += PATCH) {
     const m = [0, 0, 0, 0, 0, 0]; let n = 0;
-    for (let j = y; j < y + 8; j++) for (let i = x; i < x + 8; i++) { const k = j * SIZE + i; if (a.depth[k] === -Infinity || b.depth[k] === -Infinity) continue; n++; for (let c = 0; c < 3; c++) { m[c] += a.colour[k * 3 + c]; m[c + 3] += b.colour[k * 3 + c]; } }
-    if (n < 40) continue;
+    for (let j = y; j < y + PATCH; j++) for (let i = x; i < x + PATCH; i++) { const k = j * SIZE + i; if (a.depth[k] === -Infinity || b.depth[k] === -Infinity) continue; n++; for (let c = 0; c < 3; c++) { m[c] += a.colour[k * 3 + c]; m[c + 3] += b.colour[k * 3 + c]; } }
+    if (n < (PATCH * PATCH) * 0.62) continue;
     const d = Math.max(...[0, 1, 2].map((c) => Math.abs(eye(m[c] / n) - eye(m[c + 3] / n)))); worst = Math.max(worst, d); sum += d; patches++;
   }
   return { outline: out / all, worst, mean: sum / patches };
@@ -57,7 +58,8 @@ export function levelsLookAlike(id: string) {
       for (const [view, turn] of views) {
         const c = compare(draw(made.model, turn, box), draw(model, turn, box));
         if (process.env.SHOW) console.log(id, name, i + 1, view, Object.values(c).map((n) => n.toFixed(3)).join(" "));
-        else { expect(c.outline).toBeLessThan(0.08); expect(c.mean).toBeLessThan(i ? 0.085 : 0.035); expect(c.worst).toBeLessThan(i ? 0.32 : 0.16); }
+        // The outline counts single blades of grass on a turf roof, which the farthest level leaves out.
+        else { expect(c.outline).toBeLessThan(0.09); expect(c.mean).toBeLessThan(i ? 0.08 : 0.03); expect(c.worst).toBeLessThan(i ? 0.2 : 0.15); }
       }
     }
   }, 60_000);

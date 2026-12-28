@@ -98,7 +98,10 @@ export function layout(p: HousePlan, style: Style, seed: number | string, use: H
       let best: { q: Room; lo: number; hi: number } | undefined;
       for (const q of on(s)) if (q.range === host) { const lo = Math.max(x ? mine.z0 : mine.x0, x ? q.z0 : q.x0), hi = Math.min(x ? mine.z1 : mine.x1, x ? q.z1 : q.x1); if (hi - lo > (best ? best.hi - best.lo : 0.95)) best = { q, lo, hi }; }
       if (!best) continue;
-      const beyond = x ? mine.x0 + mine.x1 > best.q.x0 + best.q.x1 : mine.z0 + mine.z1 > best.q.z0 + best.q.z1, u = (best.lo + best.hi) / 2, c = x ? (beyond ? mine.x0 - t / 2 : mine.x1 + t / 2) : beyond ? mine.z0 - t / 2 : mine.z1 + t / 2;
+      const beyond = x ? mine.x0 + mine.x1 > best.q.x0 + best.q.x1 : mine.z0 + mine.z1 > best.q.z0 + best.q.z1, half = door / 2 + 0.06, centre = (best.lo + best.hi) / 2, c = x ? (beyond ? mine.x0 - t / 2 : mine.x1 + t / 2) : beyond ? mine.z0 - t / 2 : mine.z1 + t / 2;
+      // The beam of a deep wing ends on a post in the middle of this wall. The door goes beside it.
+      const own = on(0).find((q) => q.range === range.id) ?? mine, post = range.kind !== "lean" && !church && range.span - 2 * t > 3.2 ? (x ? own.z0 + own.z1 : own.x0 + own.x1) / 2 : NaN, { lo, hi } = best;
+      const u = Math.abs(centre - post) < half + 0.1 ? [post - half - 0.1, post + half + 0.1].filter((k) => k - half > lo && k + half < hi).sort((v, k) => Math.abs(v - centre) - Math.abs(k - centre))[0] ?? centre : centre;
       const a: Point = x ? [c, mine.z0] : [mine.x0, c], b: Point = x ? [c, mine.z1] : [mine.x1, c];
       partitions.push({ storey: s, range: range.id, a, b, door: { u: u - (x ? mine.z0 : mine.x0), wide: door } });
       links.push({ from: best.q.id, to: mine.id, kind: "door", at: x ? [c, s * p.storey, u] : [u, s * p.storey, c], along: x ? [0, 1] : [1, 0], wide: door });
@@ -160,17 +163,24 @@ export function layout(p: HousePlan, style: Style, seed: number | string, use: H
     let n = 0;
     const size: Record<Style["build"], [number, number, number]> = { frame: [1.0, 1.05, 0.95], stone: [0.95, 1.1, 0.9], log: [0.85, 0.95, 0.95], brick: [1.0, 1.55, 0.95] };
     const [w0, h0, sill0] = church ? [0.85, 2.0, 1.55] : size[style.build], arch = church ? 0.42 : style.build === "brick" ? 0.16 : 0;
+    // The beam through the middle of a range ends on a post in its end walls. No window stands behind that post.
+    const post = (w: Wall): number => {
+      const r = p.ranges[w.range], x = Math.abs(r.along[0]) > 0.5, own = on(0).filter((q) => q.range === r.id);
+      if (!own.length || church || r.kind === "lean" || r.span - 2 * t <= 3.2 || Math.abs(w.out[0]) > 0.5 !== x) return NaN;
+      const mid = (Math.min(...own.map((q) => (x ? q.z0 : q.x0))) + Math.max(...own.map((q) => (x ? q.z1 : q.x1)))) / 2;
+      return (mid - w.a[x ? 1 : 0]) * Math.sign(w.b[x ? 1 : 0] - w.a[x ? 1 : 0]);
+    };
     for (const w of walls) {
-      const range = p.ranges[w.range], gable = w.roof && w.top.length > 2;
+      const range = p.ranges[w.range], stands = post(w);
       for (const q of on(w.storey)) {
         const span = behind(w, q);
         if (!span || (church && range.kind !== "tower" && w.storey)) continue;
         if (range.kind === "tower" && !w.storey) continue;
         let [a, b] = span;
         const belfry = range.kind === "tower" && w.storey === range.walls.length - 1, street = w.out[1] > 0.5 || w.out[0] !== 0, small = q.use === "store" || range.kind === "tower" && !belfry, ww = small ? 0.6 : w0, hh = small ? 0.6 : range.kind === "tower" ? 1.5 : h0, low = w.y0 + (small ? 1.15 : range.kind === "tower" ? 0.7 : sill0 - (style.build === "brick" && !w.storey ? 0.1 : 0));
-        const bays = Math.max(1, Math.min(4, Math.floor((b - a) / (belfry ? 1.9 : church ? 2.6 : street ? 2 : 2.7)))), found: number[] = [];
+        const fit = Math.max(1, Math.min(4, Math.floor((b - a) / (belfry ? 1.9 : church ? 2.6 : street ? 2 : 2.7)))), bays = fit % 2 && Math.abs((a + b) / 2 - stands) < 0.5 ? 2 : fit;
         const good = (u: number, room = 0.3) => {
-          if (u - ww / 2 < a + room || u + ww / 2 > b - room) return false;
+          if (u - ww / 2 < a + room || u + ww / 2 > b - room || Math.abs(u - stands) < ww / 2 + 0.12) return false;
           const top = Math.min(topAt(w, u - ww / 2 - 0.1), topAt(w, u + ww / 2 + 0.1), topAt(w, u));
           if (low + hh + 0.3 > top || w.openings.some((o) => Math.abs(o.u - u) < (o.wide + ww) / 2 + 0.42)) return false;
           // Another roof may lean against this wall here, and the hearth or the stair may stand behind it.
@@ -179,9 +189,7 @@ export function layout(p: HousePlan, style: Style, seed: number | string, use: H
           if (hearths.some((h) => h.storeys > w.storey && meet({ x0: h.at[0] - 0.55, x1: h.at[0] + 0.55, z0: h.at[1] - 0.55, z1: h.at[1] + 0.55 }, spot))) return false;
           return !stairs.some((st) => (room > 0.2 && Number(st.from.split(".")[0]) === w.storey || Number(st.to.split(".")[0]) === w.storey) && meet(Number(st.to.split(".")[0]) === w.storey ? { ...st.well, x0: st.well.x0 - 0.1, x1: st.well.x1 + 0.1 } : stairBox(st), spot));
         };
-        for (let i = 0; i < bays; i++) { const u = a + ((b - a) * (i + 0.5)) / bays; for (const d of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9]) if (good(u + d)) { found.push(u + d); w.openings.push(win(w, q, u + d, ww, low, hh)); break; } }
-        void found;
-        void gable;
+        for (let i = 0; i < bays; i++) { const u = a + ((b - a) * (i + 0.5)) / bays; for (const d of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9]) if (good(u + d)) { w.openings.push(win(w, q, u + d, ww, low, hh)); break; } }
       }
     }
     // No room stays dark: a room that got nothing takes the best place left, however small.
@@ -193,7 +201,7 @@ export function layout(p: HousePlan, style: Style, seed: number | string, use: H
         for (let u = span[0] + ww / 2 + 0.12; u < span[1] - ww / 2 - 0.1; u += 0.12) {
           const low = w.y0 + 1.25;
           if (low + hh + 0.12 > Math.min(topAt(w, u - ww / 2), topAt(w, u + ww / 2)) || w.openings.some((o) => Math.abs(o.u - u) < (o.wide + ww) / 2 + 0.3)) continue;
-          if (against(p, w, u) > low - 0.2) continue;
+          if (against(p, w, u) > low - 0.2 || Math.abs(u - post(w)) < ww / 2 + 0.12) continue;
           w.openings.push(win(w, q, u, ww, low, hh));
           break search;
         }

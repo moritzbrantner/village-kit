@@ -240,10 +240,12 @@ function grow(b: Batch, skin: Skin, outer: Point[][], seed: number, wear: number
     const x = box.min.x + size.x * r(), z = box.min.y + size.y * r(), patch = noise3(x * 0.8, seed, z * 0.8, 47);
     if (!insideShape(skin.shape, x, z) || r() > 0.35 + patch) continue;
     const y = skin.top(x, z) - 0.02, tall = (0.09 + 0.22 * patch * r() + 0.12 * r() ** 4) * (b.detail > 1 ? 1 : 1.5) * (0.8 + 0.5 * wear), dry = smooth(0.35, 0.9, noise3(x * 0.5, 5, z * 0.5, 48) + r() * 0.35);
+    const fall: Point = [skin.top(x - 0.05, z) - skin.top(x + 0.05, z), skin.top(x, z - 0.05) - skin.top(x, z + 0.05)], steep = Math.hypot(...fall) || 1, out: Point = [fall[0] / steep, fall[1] / steep];
     const tint = times(blend([0.5, 0.72, 0.28], [0.95, 0.85, 0.5], dry), 0.55 + 0.4 * r());
     for (let k = 0; k < 2; k++) {
-      const a = r() * 7, w = (b.detail > 1 ? 0.009 : 0.022), dx = Math.cos(a), dz = Math.sin(a), lean = (0.2 + r() * 0.6) * tall, ox = x + (r() - 0.5) * 0.07, oz = z + (r() - 0.5) * 0.07;
-      b.face("leaf", [[ox - dz * w, y, oz + dx * w], [ox + dz * w, y, oz - dx * w], [ox + dx * lean, y + tall, oz + dz * lean]], [[0, 0], [1, 0], [0.5, 1]], [times(tint, 0.5), times(tint, 0.5), tint], [dx * -0.3, 0.92, dz * -0.3]);
+      const a = r() * 7, w = (b.detail > 1 ? 0.009 : 0.022), dx = Math.cos(a), dz = Math.sin(a), lean = (0.2 + r() * 0.6) * tall, ox = x + (r() - 0.5) * 0.07, oz = z + (r() - 0.5) * 0.07, k = dx * out[0] + dz * out[1] < 0 ? -w : w;
+      // A blade is as thin as paper. Turn its lit side down the slope, where people see it from.
+      b.face("leaf", [[ox - dz * k, y, oz + dx * k], [ox + dz * k, y, oz - dx * k], [ox + dx * lean, y + tall, oz + dz * lean]], [[0, 0], [1, 0], [0.5, 1]], [times(tint, 0.5), times(tint, 0.5), tint], vec.unit([out[0] * 0.65, 0.75, out[1] * 0.65]));
     }
   }
 }

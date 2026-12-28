@@ -48,7 +48,7 @@ export function house(style: Style, finish: Finish, o: HouseOptions = {}): House
   const most = Math.max(...p.ranges.map((q) => q.walls.length)), storeys = Array.from({ length: shell ? 1 : most }, (_, i) => new Batch(`${seed}/${i}`, style, detail)), roof = shell ? storeys[0] : new Batch(`${seed}/roof`, style, detail);
   const pick = (t: Tint[]) => t[Math.floor(r() * t.length) % t.length], tint = blend(pick(style.tints), [0.86, 0.8, 0.7], wear * 0.6), paint = blend(times(pick(style.paints), 1), [0.42, 0.4, 0.37], wear * 0.45), ground: Ground = o.ground ?? (() => -style.plinth);
   const frames: Tint = blend(style.id === "fjord" ? [0.86, 0.82, 0.72] : [0.92, 0.9, 0.84], [0.5, 0.47, 0.42], wear * 0.6);
-  const d: Dressing = { layout: l, frame, folds, ground, storey: (s) => storeys[Math.min(s, storeys.length - 1)], roof, wear, seed, tint, paint, frames, hours: hoursOf(l, seed), shell };
+  const d: Dressing = { layout: l, frame, folds, ground, storey: (s) => storeys[Math.min(s, storeys.length - 1)], over: (s) => storeys[s + 1] ?? roof, roof, wear, seed, tint, paint, frames, hours: hoursOf(l, seed), shell };
   skin(d);
   const cover = 0.9 + 0.2 * r();
   roofing(roof, p, style.cover, { wear, seed, tint: [cover, cover, cover] });

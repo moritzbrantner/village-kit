@@ -77,7 +77,7 @@ export const things = {
     for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const t0 = j / rows, t1 = (j + 1) / rows, q = [at(i, t0), at(i + 1, t0), at(i + 1, t1), at(i, t1)], out = (k: V3, t: number): V3 => vec.unit([k[0] - o[0], 0.25 + t * 1.3, k[2] - o[2]]); b.face("leaf", t1 >= 1 ? q.slice(0, 3) : q, (t1 >= 1 ? [0, 1, 2] : [0, 1, 2, 3]).map(() => [0.5, 0.5] as const), t1 >= 1 ? [tone(i, t0), tone(i + 1, t0), tone(i, t1)] : [tone(i, t0), tone(i + 1, t0), tone(i + 1, t1), tone(i, t1)], q.map((k, e) => out(k, e < 2 ? t0 : t1)).slice(0, t1 >= 1 ? 3 : 4)); }
     for (let i = 0; i < (b.detail > 1 ? 760 : b.detail ? 150 : 0); i++) {
       const q = b.random, t = q() ** 1.2 * 0.95, u = q() * n, p0 = at(u, t), p1 = at(u + (q() - 0.5) * 0.5, Math.max(0.005, t - 0.11 - 0.09 * q())), way = vec.unit([p0[0] - o[0], 0.3, p0[2] - o[2]]), side = vec.unit(vec.cross(vec.sub(p1, p0), way)), w = (b.detail > 1 ? 0.009 : 0.022) * (0.6 + 0.8 * q()), k = 0.55 + 0.75 * q(), a = vec.add(p0, way, 0.004), e = vec.add(p1, way, 0.03 + 0.05 * q() ** 2);
-      b.face("leaf", [vec.add(a, side, w), vec.add(a, side, -w), vec.add(e, side, -w * 0.4), vec.add(e, side, w * 0.4)], [0, 1, 2, 3].map(() => [0.5, 0.5] as const), [0.56 * k, 0.42 * k, 0.18 * k], way);
+      b.face("leaf", [vec.add(a, side, -w), vec.add(a, side, w), vec.add(e, side, w * 0.4), vec.add(e, side, -w * 0.4)], [0, 1, 2, 3].map(() => [0.5, 0.5] as const), [0.56 * k, 0.42 * k, 0.18 * k], way);
     }
   },
   trough(b: Batch, o: V3, turn: number) {

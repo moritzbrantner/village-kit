@@ -15,6 +15,8 @@ export type Dressing = {
   layout: Layout; frame: Frame; folds: Edge[]; ground: Ground;
   /** The batch for each storey, and the one for the roof. */
   storey(s: number): Batch; roof: Batch;
+  /** The part that holds the floor over a storey. It comes off together with what stands on it. */
+  over(s: number): Batch;
   /** 0 is new, 1 is run down. */
   wear: number; seed: number;
   /** Colour of the walls, of the doors and shutters, and of the window frames. */
@@ -67,23 +69,36 @@ function corner(l: Layout, w: Wall, end: 0 | 1): "out" | "in" | "on" {
   return test(0.05, 0.05) ? "in" : test(0.05, -0.05) ? "on" : "out";
 }
 
+/** Where the walls end and the gables begin. Gables belong to the roof, so that they go when it is lifted off. */
+const eaves = (d: Dressing, w: Wall) => (w.roof && !d.shell ? (w.storey + 1) * d.layout.plan.storey : Infinity);
+const batchOf = (d: Dressing, b: Batch, w: Wall, o: Opening) => (o.low > eaves(d, w) - 0.4 ? d.roof : b);
+/** A sheet over the whole wall. What rises past the eaves goes with the roof. */
+function face(d: Dressing, b: Batch, w: Wall, role: Role, z: number, shape: Shape, o: Parameters<typeof sheet>[5]) {
+  const y = eaves(d, w), box = (v0: number, v1: number): [Point[]] => [[[-2, v0], [w.length + 2, v0], [w.length + 2, v1], [-2, v1]]];
+  if (Math.max(...shape.flatMap((q) => q[0].map((c) => c[1]))) < y + 0.05) { sheet(b, w, role, z, shape, o); return; }
+  // The two overlap a little, so that no light comes through between them.
+  sheet(b, w, role, z, clip.intersection(shape, box(-20, y)), o);
+  sheet(d.roof, w, role, z, clip.intersection(shape, box(y - 0.02, 60)), o);
+}
+
 export function skin(d: Dressing) {
   const { layout: l, tint } = d, { style, plan: p } = l, t = style.wall;
   for (const w of l.walls) {
     const b = d.storey(w.storey), holes = w.openings.map((o) => [hole(o)] as [Point[]]), pure = pureGable(l, w), coped = p.options.verge < 0 && w.roof && w.top.length > 1;
     const solid = holes.length ? clip.difference(wallShape(w, w.y0, coped ? 0 : -0.01), ...holes) : wallShape(w, w.y0, coped ? 0 : -0.01);
     if (style.build === "frame") {
-      const n = d.seed % 97;
-      sheet(b, w, "wall", -0.035, solid, { tint, size: 0.4, patch: { role: "worn", tint: times(tint, 0.94), where: (u, v) => { const [x, , z] = onWall(w, u, 0), low = Math.max(0, 1 - (v - w.y0) / 1.1) * (w.storey ? 0.12 : 0.3); return noise3(x * 0.9 + n, v * 0.9, z * 0.9, 61) * 0.7 + noise3(x * 3.1, v * 3.1 + n, z * 3.1, 62) * 0.3 + low - (1.12 - 0.62 * d.wear); } } });
-      for (const o of w.openings) reveal(b, w, o.kind === "door" || !o.arch ? "timber" : "wall", hole(o), -0.035, -t, white);
+      // The plaster ends inside its corner posts and its sill, whose edges are taken off.
+      const n = d.seed % 97, box = (u0: number, u1: number, v0: number, v1: number): [Point[]] => [[[u0, v0], [u1, v0], [u1, v1], [u0, v1]]], e = 0.05;
+      face(d, b, w, "wall", -0.035, clip.difference(solid, box(-1, e, w.y0 - 1, 40), box(w.length - e, w.length + 1, w.y0 - 1, 40), box(-1, w.length + 1, w.y0 - 1, w.y0 + e)), { tint, size: 0.4, patch: { role: "worn", tint: times(tint, 0.94), where: (u, v) => { const [x, , z] = onWall(w, u, 0), low = Math.max(0, 1 - (v - w.y0) / 1.1) * (w.storey ? 0.12 : 0.3); return noise3(x * 0.9 + n, v * 0.9, z * 0.9, 61) * 0.7 + noise3(x * 3.1, v * 3.1 + n, z * 3.1, 62) * 0.3 + low - (1.12 - 0.62 * d.wear); } } });
+      for (const o of w.openings) reveal(batchOf(d, b, w, o), w, o.kind === "door" || !o.arch ? "timber" : "wall", hole(o), -0.035, -t, white);
     } else if (style.build === "log") logs(d, b, w);
     else {
       const niches = pure && style.build === "brick" ? niche(l, w) : [];
       let shape = niches.length ? clip.difference(solid, ...niches.map((o) => [hole(o)] as [Point[]])) : solid;
       if (pure && style.build === "brick") shape = clip.union(shape, clip.difference(crow(w), wallShape(w)));
-      sheet(b, w, "wall", 0, shape, { tint, patch: style.build === "brick" ? { role: "worn", tint: times(tint, 0.95), where: (u, v) => { const [x, , z] = onWall(w, u, 0); return noise3(x * 0.6, v * 0.6 + d.seed % 31, z * 0.6, 63) * 0.75 + noise3(x * 2.6, v * 2.6, z * 2.6, 64) * 0.25 - (1.02 - 0.55 * d.wear); } } : undefined });
-      for (const o of niches) { reveal(b, w, "wall", hole(o), 0, -0.1, tint); sheet(b, w, "inner", -0.1, [[hole(o)]], { tint: [0.94, 0.92, 0.86] }); }
-      for (const o of w.openings) reveal(b, w, style.build === "brick" ? "wall" : "block", hole(o), 0, -t, tint);
+      face(d, b, w, "wall", 0, shape, { tint, patch: style.build === "brick" ? { role: "worn", tint: times(tint, 0.95), where: (u, v) => { const [x, , z] = onWall(w, u, 0); return noise3(x * 0.6, v * 0.6 + d.seed % 31, z * 0.6, 63) * 0.75 + noise3(x * 2.6, v * 2.6, z * 2.6, 64) * 0.25 - (1.02 - 0.55 * d.wear); } } : undefined });
+      for (const o of niches) { const g = batchOf(d, b, w, o); reveal(g, w, "wall", hole(o), 0, -0.1, tint); sheet(g, w, "inner", -0.1, [[hole(o)]], { tint: [0.94, 0.92, 0.86] }); }
+      for (const o of w.openings) reveal(batchOf(d, b, w, o), w, style.build === "brick" ? "wall" : "block", hole(o), 0, -t, tint);
       if (style.build === "stone") stones(d, b, w); else bricks(d, b, w, pure);
       if (coped) coping(d, d.roof, w, pure);
     }
@@ -92,7 +107,7 @@ export function skin(d: Dressing) {
       if (style.build !== "log") sheet(b, w, "inner", -t, clip.difference(wide, ...holes), { back: true, tint: [0.96, 0.94, 0.9] });
       if (w.roof && w.top.length > 2 && style.build !== "log") sheet(d.roof, w, "inner", -t, clip.difference(wallShape(w, (w.storey + 1) * p.storey, -0.05), ...holes), { back: true, tint: [0.8, 0.76, 0.7] });
     }
-    for (const o of w.openings) if (o.kind === "window") window(d, b, w, o); else doorway(d, b, w, o);
+    for (const o of w.openings) if (o.kind === "window") window(d, batchOf(d, b, w, o), w, o); else doorway(d, b, w, o);
   }
   for (const r of p.ranges) if (r.kind === "dormer") dormer(d, r);
   plinth(d);
@@ -127,7 +142,7 @@ function dormer(d: Dressing, r: Range) {
 function timbers(d: Dressing) {
   const { layout: l, frame: f } = d, p = l.plan, frame = l.style.build === "frame", r = d.storey(0).random;
   const tone = (): Tint => { const k = 0.8 + 0.3 * r(); return blend([k, k, k], [k * 0.86, k * 0.88, k * 0.92], d.wear * 0.8); };
-  const batch = (m: Member) => (m.storey > 8 ? d.roof : d.storey(m.storey));
+  const batch = (m: Member) => (m.storey > 8 || m.id.includes(".gable") ? d.roof : m.kind === "joist" || m.kind === "summer" && !m.wall ? d.over(m.storey) : d.storey(m.storey));
   for (const m of f.members.values()) {
     if (m.stone || m.kind === "footing" || m.kind === "pier" || m.kind === "lintel") continue;
     const b = batch(m), role: Role = m.wall && frame ? "timber" : "board", rough = frame && m.wall ? 0.012 : 0.008;
@@ -145,7 +160,9 @@ function timbers(d: Dressing) {
       else if (d.roof.detail) { const foot = p.ranges.some((q) => q.walls.length && inside(q.walls[q.walls.length - 1], m.from[0], m.from[2])); if (!foot) b.beam("board", m.from, vec.mix(m.from, m.to, Math.min(1, 0.9 / vec.length(vec.sub(m.to, m.from)))), m.wide, m.deep, { tint: times(tone(), 0.75), bevel: 0 }); }
       continue;
     }
-    if (!d.shell) b.beam(m.storey > 8 ? "board" : "timber", m.from, m.to, m.wide, m.deep, { up: m.up, rough, tint: tone() });
+    // The posts in a plastered wall stand a little proud of the plaster.
+    const proud = m.kind === "post" ? 0.05 : 0;
+    if (!d.shell) b.beam(m.storey > 8 ? "board" : "timber", m.from, m.to, m.wide + proud, m.deep + proud, { up: m.up, rough, tint: tone() });
   }
 }
 /** Boards below a storey that stands forward. */
@@ -205,11 +222,12 @@ function stones(d: Dressing, b: Batch, w: Wall) {
     }
   }
   for (const o of w.openings) {
+    const g = batchOf(d, b, w, o);
     const high = o.arch ? o.high - o.arch : o.high;
-    if (!o.arch) b.block("block", onWall(w, o.u, o.high + 0.13, -0.06 + out), [o.wide + 0.5, 0.26, 0.2], a, up, { tint: light(), bevel: 0.02 });
-    else voussoirs(d, b, w, o, "block", 0.24);
-    for (const side of [-1, 1]) for (let v = o.low, i = side > 0 ? 1 : 0; v < high - 0.02; i++) { const h = Math.min(0.26 + 0.08 * r(), high - v), long = i % 2 ? 0.34 : 0.2; if (h > 0.06) b.block("block", onWall(w, o.u + side * (o.wide / 2 + long / 2), v + h / 2, -0.07 + out), [long, h - 0.01, 0.2], a, up, { tint: light(), bevel: 0.016 }); v += h; }
-    if (o.kind === "window") b.block("block", onWall(w, o.u, o.low - 0.06, -0.03), [o.wide + 0.3, 0.12, 0.3], a, up, { tint: light(), bevel: 0.02 });
+    if (!o.arch) g.block("block", onWall(w, o.u, o.high + 0.13, -0.06 + out), [o.wide + 0.5, 0.26, 0.2], a, up, { tint: light(), bevel: 0.02 });
+    else voussoirs(d, g, w, o, "block", 0.24);
+    for (const side of [-1, 1]) for (let v = o.low, i = side > 0 ? 1 : 0; v < high - 0.02; i++) { const h = Math.min(0.26 + 0.08 * r(), high - v), long = i % 2 ? 0.34 : 0.2; if (h > 0.06) g.block("block", onWall(w, o.u + side * (o.wide / 2 + long / 2), v + h / 2, -0.07 + out), [long, h - 0.01, 0.2], a, up, { tint: light(), bevel: 0.016 }); v += h; }
+    if (o.kind === "window") g.block("block", onWall(w, o.u, o.low - 0.06, -0.03), [o.wide + 0.3, 0.12, 0.3], a, up, { tint: light(), bevel: 0.02 });
   }
 }
 /** Wedge stones over an arch. An odd number, so that one of them closes it. */
@@ -226,15 +244,16 @@ function voussoirs(d: Dressing, b: Batch, w: Wall, o: Opening, role: Role, deep:
 function bricks(d: Dressing, b: Batch, w: Wall, pure: boolean) {
   const l = d.layout, a = alongOf(w), up: V3 = [0, 1, 0];
   for (const o of w.openings) {
-    if (o.arch && b.detail) voussoirs(d, b, w, o, "stack", 0.23);
-    if (o.kind === "window") b.block("block", onWall(w, o.u, o.low - 0.045, -0.02), [o.wide + 0.16, 0.09, 0.24], a, up, { tint: [0.95, 0.92, 0.87], bevel: 0.015 });
+    const g = batchOf(d, b, w, o);
+    if (o.arch && b.detail) voussoirs(d, g, w, o, "stack", 0.23);
+    if (o.kind === "window") g.block("block", onWall(w, o.u, o.low - 0.045, -0.02), [o.wide + 0.16, 0.09, 0.24], a, up, { tint: [0.95, 0.92, 0.87], bevel: 0.015 });
   }
-  const level = [w.y0 + l.plan.storey - 0.12];
+  const tie = w.roof ? d.roof : b, level = [w.y0 + l.plan.storey - 0.12];
   if (b.detail && !(w.roof && !pure)) for (const v of level) {
     const e0 = corner(l, w, 0) === "out" ? -0.05 : 0, e1 = w.length + (corner(l, w, 1) === "out" ? 0.05 : 0);
     for (const [k, h] of [[0, 0.05], [0.06, 0.03]] as const) b.block("stack", onWall(w, (e0 + e1) / 2, v + k, h / 2 - 0.02), [e1 - e0, 0.058, h + 0.04], a, up, { bevel: 0.006, tint: [0.9, 0.86, 0.84] });
     // Irons hold the ends of the beams in the wall.
-    if (b.detail > 1) for (let u = 1.1; u < w.length - 0.9; u += 2.1) { if (w.openings.some((o) => Math.abs(o.u - u) < o.wide / 2 + 0.25 && o.high > v - 0.35 && o.low < v + 0.35)) continue; for (const e of [-1, 1]) { const at = (x: number, y: number): V3 => onWall(w, u + x, v - 0.02 + y, 0.075); b.beam("iron", at(0, -0.02 * e), at(0.03 * e, 0.2 * e), 0.035, 0.03, { up: outOfWall(w) }); b.beam("iron", at(0.03 * e, 0.19 * e), at(0.1 * e, 0.25 * e), 0.03, 0.03, { up: outOfWall(w) }); } }
+    if (b.detail > 1) for (let u = 1.1; u < w.length - 0.9; u += 2.1) { if (w.openings.some((o) => Math.abs(o.u - u) < o.wide / 2 + 0.25 && o.high > v - 0.35 && o.low < v + 0.35)) continue; for (const e of [-1, 1]) { const at = (x: number, y: number): V3 => onWall(w, u + x, v - 0.02 + y, 0.075); tie.beam("iron", at(0, -0.02 * e), at(0.03 * e, 0.2 * e), 0.035, 0.03, { up: outOfWall(w) }); tie.beam("iron", at(0.03 * e, 0.19 * e), at(0.1 * e, 0.25 * e), 0.03, 0.03, { up: outOfWall(w) }); } }
   }
 }
 /** The outline of a stepped gable: each step covers the roof behind it. */
@@ -305,7 +324,7 @@ function logs(d: Dressing, b: Batch, w: Wall) {
       let u = s0 < 0.02 ? -far(end[0]) - (!tight && end[0] === "out" ? 0.05 * r() : 0) : s0;
       const last = s1 > w.length - 0.02 ? w.length + far(end[1]) + (!tight && end[1] === "out" ? 0.05 * r() : 0) : s1;
       for (const [h0, h1] of [...holes.filter((q) => q[1] > u && q[0] < last), [last, last] as Point]) {
-        if (h0 - u > 0.05) { const k = 0.74 + 0.34 * r(), size = radius * (0.97 + 0.06 * r()), turn = r() < 0.5, p0 = vec.add(onWall(w, 0, v, -t / 2), a, u), p1 = vec.add(onWall(w, 0, v, -t / 2), a, Math.min(h0, last)); b.log("wall", turn ? p0 : p1, turn ? p1 : p0, size, { tint: times(d.tint, [k, k * 0.98, k * 0.95]), taper: 0.95, rough: 0.006, sides: b.detail > 1 ? 10 : 6 }); }
+        if (h0 - u > 0.05) { const g = v - radius > eaves(d, w) ? d.roof : b, k = 0.74 + 0.34 * r(), size = radius * (0.97 + 0.06 * r()), turn = r() < 0.5, p0 = vec.add(onWall(w, 0, v, -t / 2), a, u), p1 = vec.add(onWall(w, 0, v, -t / 2), a, Math.min(h0, last)); g.log("wall", turn ? p0 : p1, turn ? p1 : p0, size, { tint: times(d.tint, [k, k * 0.98, k * 0.95]), taper: 0.95, rough: 0.006, sides: b.detail > 1 ? 10 : 6 }); }
         u = Math.max(u, h1);
       }
     }
@@ -360,11 +379,11 @@ function window(d: Dressing, b: Batch, w: Wall, o: Opening) {
 }
 /** Flat boards round an opening in a log wall. They cover the ends of the logs and let them settle. */
 function surround(d: Dressing, b: Batch, w: Wall, o: Opening) {
-  const a = alongOf(w), up: V3 = [0, 1, 0], z = 0.045, k = 0.13, h = o.high - o.low, y = (o.low + o.high) / 2, block = (u: number, v: number, x: number, yy: number, zz = 0.05, tint = d.paint) => b.block("paint", onWall(w, u, v, z), [x, yy, zz], a, up, { tint, bevel: 0.01 });
+  const a = alongOf(w), up: V3 = [0, 1, 0], z = -0.03, k = 0.13, h = o.high - o.low, y = (o.low + o.high) / 2, block = (u: number, v: number, x: number, yy: number, zz = 0.2, tint = d.paint) => b.block("paint", onWall(w, u, v, z), [x, yy, zz], a, up, { tint, bevel: 0.01 });
   for (const s of [-1, 1]) block(o.u + s * (o.wide / 2 + k / 2 - 0.02), y, k, h + 0.02);
   block(o.u, o.high + k / 2, o.wide + 2 * k + 0.02, k);
-  if (b.detail > 1) block(o.u, o.high + k + 0.025, o.wide + 2 * k + 0.12, 0.05, 0.11, times(d.frames, 0.95));
-  if (o.kind === "window") block(o.u, o.low - 0.045, o.wide + 2 * k + 0.08, 0.09, 0.11);
+  if (b.detail > 1) block(o.u, o.high + k + 0.025, o.wide + 2 * k + 0.12, 0.05, 0.27, times(d.frames, 0.95));
+  if (o.kind === "window") block(o.u, o.low - 0.045, o.wide + 2 * k + 0.08, 0.09, 0.27);
 }
 function shutters(d: Dressing, b: Batch, w: Wall, o: Opening) {
   const { style } = d.layout, half = o.wide / 2;
@@ -388,9 +407,10 @@ function flowers(b: Batch, w: Wall, o: Opening, d: Dressing) {
   const r = b.random, a = alongOf(w), up: V3 = [0, 1, 0], y = o.low - 0.12, z = 0.15, wide = o.wide + 0.04, log = d.layout.style.build === "log" ? 0.05 : 0;
   b.block("board", onWall(w, o.u, y, z + log), [wide, 0.15, 0.18], a, up, { tint: [0.75, 0.68, 0.6] });
   for (const s of [-1, 1]) b.beam("iron", onWall(w, o.u + s * wide * 0.36, y - 0.09, 0), onWall(w, o.u + s * wide * 0.36, y - 0.09, z + log + 0.09), 0.025, 0.02);
+  // Spread evenly, so that a box with few blossoms has the same colour as one with many.
   const bloom = blooms[Math.floor(noise3(d.seed * 1.7, o.u, w.y0, 73) * 4.99)], n = b.detail > 1 ? 70 : 26;
   for (let i = 0; i < n; i++) {
-    const u = o.u + (r() - 0.5) * wide, hang = r(), p = onWall(w, u, y + 0.08 + (hang < 0.35 ? -0.16 * r() : 0.17 * r()), z + log + (hang < 0.35 ? 0.1 + 0.05 * r() : (r() - 0.5) * 0.18)), size = (b.detail > 1 ? 0.03 : 0.055) * (0.7 + 0.7 * r()), flower = r() < 0.42;
+    const u = o.u + ((i + r()) / n - 0.5) * wide, hang = r(), p = onWall(w, u, y + 0.08 + (hang < 0.35 ? -0.16 * r() : 0.17 * r()), z + log + (hang < 0.35 ? 0.1 + 0.05 * r() : (r() - 0.5) * 0.18)), size = (b.detail > 1 ? 0.03 : 0.055) * (0.7 + 0.7 * r()), flower = (i * 5) % 12 < 5;
     const n0 = vec.unit([(r() - 0.5) * 1.4 + w.out[0], 0.5 + r(), (r() - 0.5) * 1.4 + w.out[1]]), s = vec.unit(vec.cross(n0, [r() - 0.5, r() * 0.4, r() - 0.5])), v = vec.cross(n0, s), q = (x: number, yy: number) => vec.add(vec.add(p, s, x * size), v, yy * size), k = 0.7 + 0.4 * r();
     b.face("leaf", flower ? [q(-1, -0.6), q(0.2, -1), q(1, 0), q(0.3, 1), q(-0.8, 0.7)] : [q(-0.5, -1), q(0.5, -0.9), q(0.3, 1.2)], (flower ? [0, 1, 2, 3, 4] : [0, 1, 2]).map(() => [0.5, 0.5] as const), times(flower ? bloom : [0.3, 0.46, 0.16], k), n0);
   }
