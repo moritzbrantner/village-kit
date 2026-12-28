@@ -182,7 +182,7 @@ function skins(b: Batch, p: HousePlan, folds: Edge[], cover: "thatch" | "turf", 
       let q = boards.get(plane);
       if (!q) boards.set(plane, q = board(plane));
       const age = ([x, z]: Point) => wear * 0.9 + (noise3(x * 0.6, number, z * 0.6, 45) - 0.5) * 0.7 + (noise3(x * 2.4, number, z * 2.4, 47) - 0.5) * 0.12 - 0.5;
-      const show = (role: "aged" | "cover", part: Point[]) => { if (part.length < 3) return; const s = b.span[role], pts = part.map(corner); b.face(role, pts.map((c) => c[0]), part.map((c) => { const [u, v] = q.flat(c); return [u / s, v / s] as const; }), part.map(([x, z]) => times(tint, 0.86 + 0.14 * noise3(x * 0.35, 3, z * 0.35, 46))), pts.map((c) => c[1])); };
+      const show = (role: "aged" | "cover", part: Point[]) => { if (part.length < 3) return; const s = b.span[role], pts = part.map(corner); b.face(role, pts.map((c) => c[0]), part.map((c) => { const [u, v] = q.flat(c); return [u / s, v / s] as const; }), part.map(([x, z]) => times(tint, (role === "aged" && cover === "thatch" ? 1.75 : 1) * (0.86 + 0.14 * noise3(x * 0.35, 3, z * 0.35, 46)))), pts.map((c) => c[1])); };
       const ages = loop.map(age);
       if (ages.every((a) => a >= 0) || ages.every((a) => a < 0) || !b.detail) show(ages[0] >= 0 ? "aged" : "cover", loop);
       else for (let i = 1; i + 1 < loop.length; i++) { const t = [loop[0], loop[i], loop[i + 1]], n = [ages[0], ages[i], ages[i + 1]]; show("aged", split(t, n, 1)); show("cover", split(t, n, -1)); }

@@ -49,8 +49,20 @@ export const things = {
     for (let i = 0; i < n; i++) { const t = Math.floor(i / 2) % 2 ? white : c; for (let j = 0; j < m; j++) { const q = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)]; b.panel("linen", q, p.x, p.z, t); } const e0 = at(i, m), e1 = at(i + 1, m), d = i % 2 ? 0.2 : 0.17; b.panel("linen", [vec.add(e0, UP, -d), vec.add(e1, UP, -d), e1, e0], p.x, UP, times(t, 0.92)); }
     for (const [i, colors] of [["#b9462f", "#c9732f"], ["#7c9440", "#92a850"], ["#d9b04a", "#c79a3c"]].entries()) crate(b, p.at(-0.76 + i * 0.76, 0.86, 0.12), turn, colors as [string, string]);
   },
+  coop(b: Batch, o: V3, turn: number) {
+    const p = place(o, turn), w = 1.3, d = 0.8;
+    for (const x of [-1, 1]) for (const z of [-1, 1]) b.beam("board", p.at(x * w * 0.46, -0.1, z * d * 0.44), p.at(x * w * 0.46, 0.95, z * d * 0.44), 0.06, 0.06, { tint: wood(b) });
+    for (let i = 0; i < 6; i++) for (const z of [-1, 1]) if (z < 0 || i !== 1 && i !== 2) b.block("board", p.at((x6(i) - 0.5) * w, 0.66, z * d * 0.5), [w / 6 - 0.01, 0.62, 0.025], p.x, UP, { tint: wood(b, 0.5) });
+    for (let i = 0; i < 4; i++) for (const x of [-1, 1]) b.block("board", p.at(x * w * 0.5, 0.68, ((i + 0.5) / 4 - 0.5) * d), [0.025, 0.66, d / 4 - 0.01], p.x, UP, { tint: wood(b, 0.5) });
+    b.block("board", p.at(0, 0.36, 0), [w, 0.03, d], p.x, UP, { tint: wood(b) });
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const t = (i + 0.5) / 3, way = vec.unit(vec.add(vec.add([0, 0, 0], p.z, s), UP, -0.55)); b.block("board", p.at(0, 1.24 - 0.3 * t + 0.012 * (2 - i), s * 0.56 * t), [w + 0.24, 0.024, 0.24], p.x, vec.cross(way, p.x), { tint: wood(b, 0.5), bevel: 0.004 }); }
+    // A plank with cleats, for the hens.
+    b.beam("board", p.at(-w * 0.25, 0.38, d * 0.5), p.at(-w * 0.25, 0.02, d * 0.5 + 0.8), 0.2, 0.022, { tint: wood(b), bevel: 0 });
+    for (let i = 1; i < 6; i++) b.block("board", p.at(-w * 0.25, 0.41 - 0.36 * (i / 6), d * 0.5 + 0.8 * (i / 6)), [0.2, 0.02, 0.025], p.x, UP, { tint: wood(b), bevel: 0 });
+  },
   ladder(b: Batch, o: V3, turn: number) { const p = place(o, turn), at = (x: number, t: number) => p.at(x, 3 * t, 0.75 - 0.72 * t); for (const s of [-1, 1]) b.beam("board", at(s * 0.2, 0), at(s * 0.17, 1), 0.05, 0.06, { tint: wood(b) }); for (let i = 1; i < 10; i++) b.log("board", at(-0.2, i / 10), at(0.2, i / 10), 0.018, { tint: wood(b), sides: 6 }); },
 };
+const x6 = (i: number) => (i + 0.5) / 6;
 export type Thing = keyof typeof things;
 
 function bucket(b: Batch, o: V3) { b.log("board", o, vec.add(o, UP, 0.24), 0.11, { taper: 1.25, sides: 10, tint: [0.8, 0.7, 0.6] }); for (const y of [0.05, 0.18]) b.log("iron", vec.add(o, UP, y), vec.add(o, UP, y + 0.02), 0.122 + y * 0.12, { sides: 10, ends: false }); }
@@ -93,7 +105,7 @@ export function arm(b: Batch, o: V3, turn: number): V3 {
   return p.at(0, 0.27, 0.66);
 }
 /** The board of a sign, hung at the origin. It swings about its own x axis. */
-export function board(b: Batch, kind: SignKind, tint: Tint) {
+export function signBoard(b: Batch, kind: SignKind, tint: Tint) {
   const h = kind === "inn" ? 0.62 : 0.52, w = kind === "inn" ? 0.5 : 0.52, cream: Tint = [0.9, 0.84, 0.68], y = -0.12 - h / 2;
   // The board stands across the arm: people who walk along the street read it.
   for (const s of [-1, 1]) b.beam("iron", [0, 0, s * w * 0.36], [0, -0.13, s * w * 0.36], 0.012, 0.012, { bevel: 0 });
@@ -116,13 +128,13 @@ export function washing(b: Batch, o: V3, turn: number, seed: number, length = 3.
   return { from, to, cloths };
 }
 /** The moving part of a washing line: one mesh with all its cloths, bent for a moment by `sample`. */
-export function hangings(lines: Line[], material: THREE.Material, strength = 3) {
+export function hangings(lines: Line[], material: THREE.Material) {
   const nu = 6, nv = 8, all = lines.flatMap((l) => l.cloths.map((c) => ({ l, c }))), count = all.length * (nu + 1) * (nv + 1), geometry = new THREE.BufferGeometry(), position = new Float32Array(count * 3), uv: number[] = [], color: number[] = [], index: number[] = [];
   all.forEach(({ c }, k) => { const base = k * (nu + 1) * (nv + 1); for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { uv.push((c.width * i) / nu / 0.6 + k * 0.37, (c.height * j) / nv / 0.6); color.push(...c.tint); if (i < nu && j < nv) { const a = base + j * (nu + 1) + i; index.push(a, a + nu + 1, a + 1, a + 1, a + nu + 1, a + nu + 2); } } });
   geometry.setAttribute("position", new THREE.BufferAttribute(position, 3)); geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3)); geometry.setIndex(index);
   const object = new THREE.Mesh(geometry, material);
   object.name = "washing"; object.castShadow = object.receiveShadow = true; object.frustumCulled = false;
-  const sample = (time: number) => {
+  const sample = (time: number, strength = 3) => {
     let n = 0;
     for (const { l, c } of all) {
       const long = Math.hypot(l.to[0] - l.from[0], l.to[2] - l.from[2]), x: V3 = [(l.to[0] - l.from[0]) / long, 0, (l.to[2] - l.from[2]) / long], z: V3 = [-x[2], 0, x[0]];
