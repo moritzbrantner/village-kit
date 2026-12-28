@@ -6,7 +6,7 @@ import { cloth, fire, sag, swing, wind } from "../src/life.ts";
 import { order } from "../src/raise.ts";
 import { drift } from "../src/smoke.ts";
 import { style, styles } from "../src/styles.ts";
-import { signOf } from "../src/things.ts";
+import { scroll, signOf } from "../src/things.ts";
 import { village } from "../src/village.ts";
 
 test("a sign swings as a damped pendulum in the wind does", () => {
@@ -50,3 +50,9 @@ test("a village is the same each time for one seed, and another for the next", (
   const plan = (seed: number) => JSON.stringify(village(style("dale"), { seed, houses: 8 }).lots.map((l) => [l.at, l.turn, l.floor]));
   expect(plan(5)).toBe(plan(5)); expect(plan(5)).not.toBe(plan(6));
 }, 60_000);
+test("the scroll of a sign is held by the strap and lies on the arm", () => {
+  expect(scroll[0][0]).toBeLessThan(0.03);
+  // The arm is 3.5 cm high and its middle runs 30 cm over the origin.
+  expect(Math.min(...scroll.map((p) => p[1]))).toBeCloseTo(0.325, 2);
+  for (let i = 0; i + 1 < scroll.length; i++) expect(Math.hypot(scroll[i + 1][0] - scroll[i][0], scroll[i + 1][1] - scroll[i][1])).toBeLessThan(0.13);
+});

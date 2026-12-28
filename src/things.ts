@@ -210,11 +210,16 @@ function beans(b: Batch, foot: V3, tip: V3, high: number) {
 
 export type SignKind = "inn" | "shop" | "smithy";
 export const signOf = (kind: SignKind): Sign => ({ length: kind === "inn" ? 0.46 : 0.4, damping: 0.42, push: kind === "inn" ? 0.62 : 0.8 });
+/** The scroll over the arm of a sign, as distance from the wall and height. It leaves the strap on the wall, lies down on the arm and rolls up. */
+export const scroll: [number, number][] = [
+  ...Array.from({ length: 8 }, (_, i): [number, number] => { const t = i / 8, a = (1 - t) ** 2, b = 2 * t * (1 - t), c = t * t; return [0.02 * a + 0.06 * b + 0.56 * c, 0.52 * a + 0.325 * b + 0.325 * c]; }),
+  ...Array.from({ length: 19 }, (_, i): [number, number] => { const t = i / 18, r = 0.082 * (1 - 0.72 * t), a = -Math.PI / 2 + t * Math.PI * 2.7; return [0.56 + Math.cos(a) * r, 0.407 + Math.sin(a) * r]; }),
+];
 /** The iron arm of a sign, on a wall that looks along +z of its turn. Returns the hook. */
 export function arm(b: Batch, o: V3, turn: number): V3 {
   const p = place(o, turn);
-  b.beam("iron", p.at(0, -0.12, 0.02), p.at(0, 0.42, 0.02), 0.05, 0.02); b.beam("iron", p.at(0, 0.3, 0), p.at(0, 0.3, 1.02), 0.03, 0.035); b.beam("iron", p.at(0, -0.06, 0.02), p.at(0, 0.28, 0.55), 0.022, 0.025);
-  for (let i = 0; i < 9; i++) { const a = (z: number): V3 => { const t = z * Math.PI * 1.7; return p.at(0, 0.41 + 0.07 * Math.sin(t) * (1 - z * 0.5), 0.25 + 0.16 * z * Math.cos(t) + 0.32 * z); }; b.beam("iron", a(i / 9), a((i + 1) / 9), 0.016, 0.016, { bevel: 0 }); }
+  b.beam("iron", p.at(0, -0.12, 0.02), p.at(0, 0.54, 0.02), 0.05, 0.02); b.beam("iron", p.at(0, 0.3, 0), p.at(0, 0.3, 1.02), 0.03, 0.035); b.beam("iron", p.at(0, -0.06, 0.02), p.at(0, 0.28, 0.55), 0.022, 0.025);
+  for (let i = 0; i + 1 < scroll.length; i++) { const [[z, y], [z1, y1]] = [scroll[i], scroll[i + 1]]; b.beam("iron", p.at(0, y, z), p.at(0, y1, z1), 0.018, 0.016, { bevel: 0 }); }
   return p.at(0, 0.27, 0.66);
 }
 /** The board of a sign, hung at the origin. It swings about its own x axis. */
