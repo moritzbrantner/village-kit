@@ -19,6 +19,7 @@ import { arm, hangings, signBoard, signOf, things, washing } from "../src/things
 import type { Ground } from "../src/walls.ts";
 import { evening, lampLights, lightAt } from "./air.ts";
 import { field, hills } from "./field.ts";
+import { viewOf } from "./look.ts";
 import { settlement } from "./settlement.ts";
 import { shopOf, styleChoice } from "./shop.ts";
 import { water } from "./water.ts";
@@ -36,8 +37,9 @@ const village: ShowScene = {
   text: "Every way, plot and house here comes from one seed. Move the hour and the lamplighter goes round, hearths are lit and windows glow. Draw another seed, or choose another way of building, and a different village settles on its land.",
   controls: [styleChoice(), hour(18.4), range("wind", "Wind", 0.5, 7, 0.5, 3, { live: true, unit: "m/s" }), wear(0.35), range("houses", "Houses", 8, 26, 1, 20), range("relief", "Hills", 0, 2, 0.25, 1), seed(3)],
   async build(stage, v) {
-    const s = style(String(v.style)), shop = await shopOf(stage, s.id), view = seen({ position: [-9, 2.6, 15], target: [2, 2.6, -6], fov: 46 });
-    const town = await settlement(stage, s, shop, { seed: n(v, "seed"), houses: n(v, "houses"), wear: n(v, "wear"), relief: n(v, "relief"), view: () => view }), set = (q: Values) => town.set(n(q, "hour"), n(q, "wind"));
+    const s = style(String(v.style)), shop = await shopOf(stage, s.id);
+    let view!: View;
+    const town = await settlement(stage, s, shop, { seed: n(v, "seed"), houses: n(v, "houses"), wear: n(v, "wear"), relief: n(v, "relief"), view: (p) => (view = seen(viewOf(p))) }), set = (q: Values) => town.set(n(q, "hour"), n(q, "wind"));
     set(v);
     return { object: town.object, set, sample: town.sample, camera: view, facts: () => ({ Houses: town.plan.lots.length, Fences: town.plan.fences.length, Lamps: town.drawn.lights.length }) };
   },

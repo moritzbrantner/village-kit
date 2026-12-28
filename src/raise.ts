@@ -21,9 +21,10 @@ export function order(f: Frame): Member[] {
 const cold = hex("#5f8f6a"), warm = hex("#e0a83c"), hot = hex("#c2402a");
 export const heat = (t: number): Tint => (t < 0.5 ? blend(cold, warm, t * 2) : blend(warm, hot, Math.min(1, t * 2 - 1)));
 export type Raised = { object: THREE.Group; members: Member[]; carried: Carried; /** Show the first so many members, with the last ones still on their way down. */ raise(count: number): void; /** The member that a face of a mesh belongs to. */ find(mesh: THREE.Object3D, face: number): Member | undefined };
-/** Draw the frame alone. With `load`, each member shows how hard it works instead of its finish. */
+/** Draw the frame alone. With `load`, each member shows how hard it works instead of its finish: timber by the share of its
+ *  strength that bending uses, masonry by the share of 0.8 MPa that presses on it. */
 export function raise(f: Frame, style: Style, finish: Finish, { load = false, seed = 1 } = {}): Raised {
-  const members = order(f), carried = carry(f, style.build === "log" ? 5200 : undefined), most = Math.max(...members.filter((m) => m.stone).map((m) => carried.force.get(m.id)! / (m.wide * m.deep))), work = (m: Member) => (m.stone && !(carried.use.get(m.id)! > 0.02) ? carried.force.get(m.id)! / (m.wide * m.deep) / most : carried.use.get(m.id) ?? 0);
+  const members = order(f), carried = carry(f, style.build === "log" ? 5200 : undefined), work = (m: Member) => (m.stone && !(carried.use.get(m.id)! > 0.02) ? carried.force.get(m.id)! / (m.wide * m.deep) / 8e5 : carried.use.get(m.id) ?? 0);
   const object = new THREE.Group(), b = new Batch(`${seed}/frame`, style, 2), ends = new Map<string, number[]>();
   for (const m of members) {
     const role = load ? "paint" : m.stone ? "block" : "timber", tint = load ? heat(work(m)) : white, flat = Math.hypot(m.to[0] - m.from[0], m.to[2] - m.from[2]) / (vec.length(vec.sub(m.to, m.from)) || 1), up: V3 | undefined = m.up ?? (flat < 0.1 ? undefined : [0, 1, 0]);
