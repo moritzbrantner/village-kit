@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
+import { house } from "../src/house.ts";
 import { patches, plan } from "../src/plan.ts";
 import { boxes, HEADROOM, onWall, stairBox, topAt } from "../src/rooms.ts";
 import { areaOf, insideShape, union } from "../src/shape.ts";
+import { plain, style } from "../src/styles.ts";
 import { all, churches, shapes } from "./plans.ts";
 
 test("the roof closes: its faces cover the whole plan once, and meet at one height", () => {
@@ -58,4 +60,11 @@ test("stairs fit: a step a person can climb, headroom, and a floor to arrive on"
 });
 test("each chimney rises from its hearth past the ridge", () => {
   for (const { layout: l } of all) { expect(l.hearths.length).toBeGreaterThan(0); for (const h of l.hearths) { const r = l.rooms.find((q) => q.id === h.room)!; expect(boxes.meet(r, { x0: h.at[0], x1: h.at[0], z0: h.at[1], z1: h.at[1] }, 0.05)).toBe(true); expect(h.top).toBeGreaterThan(l.plan.ranges[0].ridge + 0.5); } }
+});
+test("roofs close where edges almost meet", () => {
+  // Two houses on which the clipping library used to give up.
+  for (const [id, o] of [["weald", { use: "shop", seed: 425, shape: "T", width: 8.5, depth: 10.25, storeys: 2 }], ["dale", { use: "house", seed: 432, shape: "T", width: 8.5, depth: 10, storeys: 1 }]] as const) {
+    const h = house(style(id), plain(), { ...o, shell: true, detail: 0 }), p = h.layout.plan;
+    expect(Math.abs(patches(p).filter((q) => q.range.kind !== "dormer").reduce((n, q) => n + areaOf(q.shape), 0) - areaOf(union(p.ranges.map((r) => r.cover))))).toBeLessThan(0.05);
+  }
 });
