@@ -68,7 +68,7 @@ export function layout(p: HousePlan, style: Style, seed: number | string, use: H
     const own = share(p, range, s), joined = range.host !== undefined, x = Math.abs(range.along[0]) > 0.5, base = share(p, range, 0);
     const b = inner(own), long = x ? base.x1 - base.x0 : base.z1 - base.z0;
     // The wall towards the host stays one wall and belongs to the host.
-    if (joined || range.kind === "tower") { const host = boxOf(p.ranges[range.host ?? 0].walls[Math.min(s, p.ranges[range.host ?? 0].walls.length - 1)]); if (x) { if (own.x0 >= host.x1 - 0.02) b.x0 = own.x0; else b.x1 = own.x1; } else if (own.z0 >= host.z1 - 0.02) b.z0 = own.z0; else b.z1 = own.z1; }
+    if (joined || range.kind === "tower" && s < main.walls.length) { const host = boxOf(p.ranges[range.host ?? 0].walls[Math.min(s, p.ranges[range.host ?? 0].walls.length - 1)]); if (x) { if (own.x0 >= host.x1 - 0.02) b.x0 = own.x0; else b.x1 = own.x1; } else if (own.z0 >= host.z1 - 0.02) b.z0 = own.z0; else b.z1 = own.z1; }
     const n = church || range.kind !== "range" ? 1 : Math.max(1, Math.min(4, Math.round(long / 3.9))), from = x ? base.x0 : base.z0, cuts = Array.from({ length: n - 1 }, (_, i) => from + (long * (i + 1)) / n);
     const uses: Use[] = range.kind === "tower" ? ["tower"] : church ? ["nave"] : s ? ["chamber"] : range.id ? [range.kind === "lean" ? "store" : "kitchen"] : use === "shop" || use === "smithy" ? ["shop", "kitchen", "store"] : ["parlour", "hall", "kitchen"];
     for (let i = 0; i < n; i++) {
@@ -165,10 +165,10 @@ export function layout(p: HousePlan, style: Style, seed: number | string, use: H
       for (const q of on(w.storey)) {
         const span = behind(w, q);
         if (!span || (church && range.kind !== "tower" && w.storey)) continue;
-        if (range.kind === "tower" && w.storey !== range.walls.length - 1) continue;
+        if (range.kind === "tower" && !w.storey) continue;
         let [a, b] = span;
-        const street = w.out[1] > 0.5 || w.out[0] !== 0, small = q.use === "store", ww = small ? 0.6 : w0, hh = small ? 0.6 : range.kind === "tower" ? 1.5 : h0, low = w.y0 + (small ? 1.15 : range.kind === "tower" ? 0.7 : sill0 - (style.build === "brick" && !w.storey ? 0.1 : 0));
-        const bays = Math.max(1, Math.min(4, Math.floor((b - a) / (church ? 2.6 : street ? 2 : 2.7)))), found: number[] = [];
+        const belfry = range.kind === "tower" && w.storey === range.walls.length - 1, street = w.out[1] > 0.5 || w.out[0] !== 0, small = q.use === "store" || range.kind === "tower" && !belfry, ww = small ? 0.6 : w0, hh = small ? 0.6 : range.kind === "tower" ? 1.5 : h0, low = w.y0 + (small ? 1.15 : range.kind === "tower" ? 0.7 : sill0 - (style.build === "brick" && !w.storey ? 0.1 : 0));
+        const bays = Math.max(1, Math.min(4, Math.floor((b - a) / (belfry ? 1.9 : church ? 2.6 : street ? 2 : 2.7)))), found: number[] = [];
         const good = (u: number, room = 0.3) => {
           if (u - ww / 2 < a + room || u + ww / 2 > b - room) return false;
           const top = Math.min(topAt(w, u - ww / 2 - 0.1), topAt(w, u + ww / 2 + 0.1), topAt(w, u));
