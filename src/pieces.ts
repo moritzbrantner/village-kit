@@ -53,14 +53,14 @@ export function home(s: Style, finish: Finish, options: HouseOptions): Rest {
       rooms: l.rooms.map((r) => ({ id: r.id, use: r.use, storey: r.storey, min: [round(r.x0), round(r.z0)], max: [round(r.x1), round(r.z1)], floor: round(s.plinth + r.storey * l.plan.storey) })),
       ways: l.links.map((k) => ({ kind: k.kind, from: k.from, to: k.to, at: up(k.at), wide: round(k.wide) })), stairs: l.stairs.map((q) => ({ foot: up(q.foot), way: flat(q.way), steps: q.risers, rise: round(q.rise), going: round(q.going), wide: round(q.wide) })),
       chimneys: h.flues.map((f, i) => ({ at: up(f.at), fire: Array.from({ length: 24 }, (_, hour) => round(fire(hour, (options.seed ?? 1) * 50 + i), 100)) })),
-      windows: { about: "The attribute _lit of the glass holds the hour at which each window is lit and the hour at which it goes dark. Equal hours mean dark.", hours: Object.fromEntries([...h.hours].filter(([, q]) => q.on < q.off).map(([id, q]) => [id, [round(q.on, 100), round(q.off, 100)]])) },
+      windows: { about: "The attribute _LIT of the glass holds the hour at which each window is lit and the hour at which it goes dark. Equal hours mean dark.", hours: Object.fromEntries([...h.hours].filter(([, q]) => q.on < q.off).map(([id, q]) => [id, [round(q.on, 100), round(q.off, 100)]])) },
       frame: { members: h.frame.members.size },
     },
   };
 }
 function bones(s: Style, finish: Finish): Rest {
   const l = layoutOf(s, homes(s).cottage.options), r = raise(frameOf(l), s, finish);
-  return { model: pack(lifted(r.object, s.plinth)), collision: "none", data: { members: r.members.length, tonnes: round(r.carried.weight / 9810, 10), about: "The attribute _start of each corner is the number of its member in building order. Draw only what is below a rising number to raise the frame." } };
+  return { model: pack(lifted(r.object, s.plinth)), collision: "none", data: { members: r.members.length, tonnes: round(r.carried.weight / 9810, 10), about: "The attribute _START of each corner is the number of its member in building order. Draw only what is below a rising number to raise the frame." } };
 }
 
 // ---- Fences and bridges
@@ -133,11 +133,11 @@ function whole(s: Style, finish: Finish, seed: number): Rest {
 
 /** Every piece the kit writes to a file. */
 export async function* pieces(context: BuildContext, only?: RegExp): AsyncIterable<MadePiece> {
-  const finishes = new Map<string, Finish>(), list: { key: string; title: string; family: string; tags?: string[]; make(): Rest }[] = [];
+  const finishes = new Map<string, Finish>(), list: { key: string; title: string; family: string; tags?: string[]; make(): Rest }[] = [], last: typeof list = [];
   for (const s of styles) {
     const key = `finishes-${s.id}`, { scene } = await context.load("parts", key), about = context.describe("parts", key);
     finishes.set(s.id, dress(readFinishes(scene), s));
-    list.push({ key, title: `${s.title} finishes`, family: "Finishes", tags: [s.id], make: () => ({ model: scene, separate: true, collision: "none", license: "CC0-1.0", credit: "Photographs by ambientCG and Poly Haven", data: about?.data as Record<string, unknown> }) });
+    last.push({ key, title: `${s.title} finishes`, family: "Finishes", tags: [s.id], make: () => ({ model: scene, separate: true, collision: "none", license: "CC0-1.0", credit: "Photographs by ambientCG and Poly Haven", data: about?.data as Record<string, unknown> }) });
   }
   const of = (id: string) => [style(id), finishes.get(id)!] as const;
   for (const s of styles) {
@@ -155,5 +155,5 @@ export async function* pieces(context: BuildContext, only?: RegExp): AsyncIterab
   for (const [id, name] of [["weald", "oak"], ["hansa", "iron"]]) list.push({ key: `street.lamp-${name}`, title: `Lamp post, ${name}`, family: "Street and yard", tags: ["light"], make: () => lamp(...of(id)) });
   for (const kind of ["inn", "shop", "smithy"] as const) list.push({ key: `sign.${kind}`, title: `${kind === "inn" ? "Inn" : kind === "shop" ? "Baker's" : "Smith's"} sign`, family: "Street and yard", tags: ["wind"], make: () => sign(...of("weald"), kind) });
   for (const k of [1, 2]) list.push({ key: `street.washing-${k}`, title: `Washing line ${k}`, family: "Street and yard", tags: ["wind"], make: () => line(...of("weald"), k * 3) });
-  for (const { make, ...p } of list) if (!only || only.test(p.key)) yield { ...p, ...make() };
+  for (const { make, ...p } of [...list, ...last]) if (!only || only.test(p.key)) yield { ...p, ...make() };
 }
