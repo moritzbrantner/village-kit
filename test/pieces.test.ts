@@ -5,7 +5,7 @@ import { plain, style, styles } from "../src/styles.ts";
 
 const built = new Map<string, ReturnType<typeof home>>(), of = (id: string, name: string) => { const key = `${id}.${name}`; let h = built.get(key); if (!h) built.set(key, h = home(style(id), plain(), homes(style(id))[name].options)); return h; };
 
-for (const s of styles) test(`${s.id}: a player can walk in: the way from the street through the door is free, and the walls beside it are not", () => {
+for (const s of styles) test(`${s.id}: a player can walk in: the way from the street through the door is free, and the walls beside it are not`, () => {
   for (const name of Object.keys(homes(s))) {
     const made = of(s.id, name), { boxes } = made.collision as { boxes: { min: number[]; max: number[] }[] }, door = (made.data as { door: { front: number[]; out: number[] } }).door, hits = (x: number, y: number, z: number, r: number) => boxes.some((b) => x > b.min[0] - r && x < b.max[0] + r && y > b.min[1] && y < b.max[1] && z > b.min[2] - r && z < b.max[2] + r);
     for (let t = 0; t < 2.4; t += 0.1) for (const y of [0.3, 1, 1.7]) expect(hits(door.front[0] - door.out[0] * t, s.plinth + y, door.front[2] - door.out[1] * t, 0.28)).toBe(false);
