@@ -1,0 +1,4 @@
+{
+  "extends": "@moritzbrantner/asset-kit-core/tsconfig",
+  "include": ["src", "site", "test", "kit.config.ts", "kit.sources.ts"]
+}

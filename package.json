@@ -1,0 +1,24 @@
+{
+  "name": "@moritzbrantner/village-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Houses from a plot with a frame that carries them, streets where every door is reachable, bridges and fences that fit, and an hour that lights it all",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "check": "tsc -p . && bun test",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@moritzbrantner/asset-kit-core": "git+https://github.com/moritzbrantner/asset-kit-core.git#20377d1b14865b18718d5adf17a175d6cab1c004",
+    "polygon-clipping": "^0.15.7",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/three": "0.188.0",
+    "typescript": "7.1.2"
+  }
+}
