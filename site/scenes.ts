@@ -35,7 +35,7 @@ const put = (h: House, x: number, y: number, z: number, turn = 0) => { h.object.
 const village: ShowScene = {
   id: "village", title: "An evening in the village", mood: "dusk", ground: "none", haze: 0.0022, bloom: 0.12,
   text: "Every way, plot and house here comes from one seed. Move the hour and the lamplighter goes round, hearths are lit and windows glow. Draw another seed, or choose another way of building, and a different village settles on its land.",
-  controls: [styleChoice(), hour(18.4), range("wind", "Wind", 0.5, 7, 0.5, 3, { live: true, unit: "m/s" }), wear(0.35), range("houses", "Houses", 8, 26, 1, 20), range("relief", "Hills", 0, 2, 0.25, 1), seed(3)],
+  controls: [styleChoice(), hour(18.4), range("wind", "Wind", 0.5, 7, 0.5, 3, { live: true, unit: "m/s" }), wear(0.35), range("houses", "Houses", 8, 26, 1, 20), range("relief", "Hills", 0, 2, 0.25, 1), seed(11)],
   async build(stage, v) {
     const s = style(String(v.style)), shop = await shopOf(stage, s.id);
     let view!: View;
@@ -105,7 +105,7 @@ const boundary: ShowScene = {
   text: "A fence follows its line over any ground. It always ends on a whole post, keeps its height above the slope and leaves gaps where people walk. Make the ground wilder or move the gate.",
   controls: [choice("kind", "Fence", { all: "All four", wattle: "Wattle", rail: "Rails", picket: "Pickets", "dry-wall": "Dry stone" }, "all"), range("bumps", "Uneven", 0, 2.5, 0.1, 1.2, { unit: "m" }), range("length", "Length", 5, 16, 0.1, 11.4, { unit: "m" }), range("gate", "Gate", 0.15, 0.85, 0.05, 0.4), range("open", "Open", 0, 1.5, 0.1, 0.6), wear(0.35), seed(2)],
   async build(stage, v) {
-    const k = n(v, "seed"), base = hills(k), bumps = n(v, "bumps"), ground: Ground = (x, z) => base(x, z) + bumps * ((noise3(x / 6.5, k, z / 6.5, 56) - 0.5) * 2 + (noise3(x / 2.6, k, z / 2.6, 57) - 0.5) * 0.45) * smooth(46, 20, Math.hypot(x, z)), object = new THREE.Group(), long = n(v, "length"), view = seen({ position: [-6.5, 3.4 + bumps * 0.5, 12.5], target: [0.4, 0.3, -1.2], fov: 42 });
+    const k = n(v, "seed"), base = hills(k), bumps = n(v, "bumps"), ground: Ground = (x, z) => base(x, z) + bumps * ((noise3(x / 6.5, k, z / 6.5, 56) - 0.5) * 2 + (noise3(x / 2.6, k, z / 2.6, 57) - 0.5) * 0.45) * smooth(46, 20, Math.hypot(x, z)), object = new THREE.Group(), long = n(v, "length"), view = seen({ position: [-6.5, 2.3 + bumps * 0.5, 12.5], target: [0.4, 0.45, -1.2], fov: 42 });
     const owner: [FenceKind, string][] = [["picket", "hansa"], ["wattle", "weald"], ["rail", "fjord"], ["dry-wall", "dale"]], rows = v.kind === "all" ? owner : owner.filter(([q]) => q === v.kind), lines: Point[][] = [], posts: number[] = [];
     for (const [i, [kind, id]] of rows.entries()) {
       const s = style(id), shop = await shopOf(stage, id), z = rows.length > 1 ? 5.4 - i * 4.4 : 1.5, line: Point[] = [[-long / 2, z], [long * 0.2, z + 0.6], [long / 2, z - 1.6]], b = new Batch(`fence/${i}/${k}`, s), look = { wear: n(v, "wear"), tint: kind === "picket" ? blend(s.paints[1], [1, 1, 1], 0.4) : undefined };
@@ -146,7 +146,7 @@ const ages: ShowScene = {
   text: "The same plot in four ways of building. What carries the roof, how corners are made and what sheds the rain differ, not only the colour. Move the wear to let plaster fall, thatch thin, ridges sag and walls lean.",
   controls: [choice("shape", "Plan", ["I", "L", "T"], "I"), range("storeys", "Storeys", 1, 2, 1, 1), range("wear", "Wear", 0, 1, 0.05, 0.3), { key: "spread", label: "From new to old", type: "toggle", value: false }, styleChoice("weald"), seed(6)],
   async build(stage, v) {
-    const object = new THREE.Group(), k = n(v, "seed"), list = v.spread ? Array.from({ length: 4 }, () => style(String(v.style))) : styles, view = seen({ position: [-9, 3.4, 20], target: [0.5, 2.4, -2.5], fov: 44 }), rings: Point[][] = [], base = hills(k);
+    const object = new THREE.Group(), k = n(v, "seed"), list = v.spread ? Array.from({ length: 4 }, () => style(String(v.style))) : styles, view = seen({ position: [-31, 5, 15.5], target: [-7, 1.8, -3.5], fov: 42 }), rings: Point[][] = [], base = hills(k);
     for (const [i, s] of list.entries()) {
       const shop = await shopOf(stage, s.id), town = s.id === "hansa" && v.shape === "I", h = house(s, shop.finish, { shape: v.shape as Shapes, width: town ? 7.5 : 9.5, depth: v.shape === "I" ? (town ? 8.5 : 6.4) : 9, storeys: n(v, "storeys"), dormers: n(v, "storeys") > 1 || town ? 0 : 1, wear: v.spread ? i / 3 : n(v, "wear"), seed: v.spread ? k : k + i, shell: true, detail: 2 }), at: Point = [(i - 1.5) * 12.4 + 1, Math.abs(i - 1.5) < 1 ? -5.5 : -2.5], turn = (1.5 - i) * 0.16;
       shop.hour.value = 14;

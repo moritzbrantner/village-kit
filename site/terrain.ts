@@ -205,6 +205,8 @@ const upright = (material: THREE.MeshStandardMaterial) => {
 export type GrassOptions = {
   /** Clumps with blades of their own near the viewer, and pictures of clumps further out. */
   count?: number; cards?: number; reach?: number; far?: number; seed?: number;
+  /** Where the viewer stands. Pictures of grass look flat from close by, so none stand here. */
+  eye?: [number, number];
   keepOff?(x: number, z: number): boolean;
   /** 0 to 1: grass that nobody treads or mows, such as along the foot of a wall. */
   rank?(x: number, z: number): number;
@@ -213,7 +215,7 @@ export type GrassOptions = {
 };
 /** Grass round a place, thick near it and thinner with distance, where the land is grass. */
 export function grass(ground: Ground, cover: Cover, at: [number, number], options: GrassOptions = {}) {
-  const { count = 5000, cards = 30_000, reach = 12, far = 90, seed = 1, keepOff, rank, tall } = options, r = random(`grass/${seed}`), group = new THREE.Group(), kinds = 4;
+  const { count = 5000, cards = 30_000, reach = 12, far = 90, seed = 1, eye, keepOff, rank, tall } = options, r = random(`grass/${seed}`), group = new THREE.Group(), kinds = 4;
   const near = upright(new THREE.MeshStandardMaterial({ name: "blades", vertexColors: true, side: THREE.DoubleSide, roughness: 0.8, metalness: 0 }));
   const wide = upright(new THREE.MeshStandardMaterial({ name: "sward", map: blades(), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.9, metalness: 0 }));
   const lush = new THREE.Color().setRGB(0.09, 0.125, 0.042), pale = new THREE.Color().setRGB(0.2, 0.185, 0.085);
@@ -221,6 +223,7 @@ export function grass(ground: Ground, cover: Cover, at: [number, number], option
     const matrices: THREE.Matrix4[][] = Array.from({ length: kinds }, () => []), colors: THREE.Color[][] = Array.from({ length: kinds }, () => []);
     for (let i = 0; i < n; i++) {
       const d = limit * (isCard ? r() ** 0.8 : Math.sqrt(r())), a = r() * Math.PI * 2, x = at[0] + Math.cos(a) * d, z = at[1] + Math.sin(a) * d, y = ground(x, z);
+      if (isCard && eye && r() > smooth(4.5, 10, Math.hypot(x - eye[0], z - eye[1]))) continue;
       const steep = Math.hypot(ground(x + 0.3, z) - y, ground(x, z + 0.3) - y) / 0.3, c = cover(x, z, steep), wild = rank?.(x, z) ?? 0, green = Math.max(1 - c[0] * 0.6 - c[1] - c[2] - c[3], wild * 0.7);
       const patch = noise3(x * 0.16, 0, z * 0.16, 71), clump = noise3(x * 0.55, 4, z * 0.55, 72);
       if (r() > green * (0.5 + 0.75 * smooth(0.3, 0.6, clump * 0.6 + patch * 0.4)) + wild * 0.5 || keepOff?.(x, z)) continue;

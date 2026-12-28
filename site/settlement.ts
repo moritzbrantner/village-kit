@@ -59,7 +59,7 @@ export async function settlement(stage: Stage, style: Style, shop: Shop, options
         const on = smooth(w.half + 0.5 + edge, w.half - 0.35 + edge, d);
         cobbles = Math.max(cobbles, w.kind === "street" ? on * paved : 0);
         // Grass grows between the ruts of a lane.
-        dirt = Math.max(dirt, on * (0.55 + 0.45 * smooth(0.55, 0.15, Math.abs(d - 0.8))) * (w.kind === "lane" ? 0.85 : 1), smooth(w.half + 1.5 + 2 * edge, w.half, d) * 0.62);
+        dirt = Math.max(dirt, on * (w.kind === "lane" ? 1 - 0.5 * smooth(0.45, 0.1, d) * smooth(0.35, 0.6, fine) : 1), smooth(w.half + 1.5 + 2 * edge, w.half, d) * 0.62);
       }
       const s = toRing(square, x, z), inner = inside(square, x, z);
       cobbles = Math.max(cobbles, inner ? smooth(town ? -0.6 : 0.1, town ? 0.1 : 1.6, s + edge) : smooth(town ? 0.8 : 0.2, 0, s - edge * 0.5));
@@ -119,7 +119,7 @@ export async function settlement(stage: Stage, style: Style, shop: Shop, options
   object.add(woods(v.ground, far, seed));
   const rank = (x: number, z: number) => Math.max(0, ...v.lots.filter((l) => Math.abs(x - l.at[0]) < 24 && Math.abs(z - l.at[1]) < 24).map((l) => { const d = toRing(l.foot, x, z); return d < 1 ? smooth(1, 0.4, d) * smooth(0.45, 0.62, noise3(x * 0.4, 2, z * 0.4, 25)) * smooth(0.9, 1.6, toPath(l.path, x, z)) : 0; }));
   const wet = (x: number, z: number) => !!river && river.distance(x, z) < river.half + 0.6;
-  object.add(grass(v.ground, cover, onto(9), { count: options.blades ?? 6000, cards: options.cards ?? 60_000, reach: 13, far: 88, seed, keepOff: (x, z) => wet(x, z) || !free(v, x, z, 0.12), rank, tall: (x, z) => (inYard(x, z) ? 0.6 : 0.62 + 0.5 * smooth(0, 9, toWay(v, x, z))) }));
+  object.add(grass(v.ground, cover, onto(8), { eye, count: options.blades ?? 7500, cards: options.cards ?? 60_000, reach: 13, far: 88, seed, keepOff: (x, z) => wet(x, z) || !free(v, x, z, 0.12), rank, tall: (x, z) => (inYard(x, z) ? 0.6 : 0.62 + 0.5 * smooth(0, 9, toWay(v, x, z))) }));
 
   // ---- What moves.
   const clothes = hangings(drawn.lines, shop.finish("linen"));
