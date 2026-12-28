@@ -5,7 +5,7 @@ import { smooth } from "../src/noise.ts";
 
 const stops: [number, string, number, number, number][] = [
   // hour, colour, sun, light from the sky, brightness of the sky
-  [15, "#ffd9a8", 1.12, 1.25, 1.2], [17, "#ffb878", 1, 1, 1], [18.4, "#ff9450", 0.7, 0.72, 0.7], [19.4, "#ff7a48", 0.16, 0.42, 0.34], [20.4, "#8fa9dc", 0.1, 0.3, 0.13], [22, "#8fa9dc", 0.13, 0.24, 0.07], [25, "#8fa9dc", 0.13, 0.22, 0.05],
+  [15, "#ffd9a8", 1.12, 1.25, 1.2], [17, "#ffb878", 1, 1, 1], [18.4, "#ff9c5c", 0.8, 0.98, 0.78], [19.4, "#ff7a48", 0.16, 0.56, 0.36], [20.4, "#8fa9dc", 0.1, 0.3, 0.13], [22, "#8fa9dc", 0.13, 0.24, 0.07], [25, "#8fa9dc", 0.13, 0.22, 0.05],
 ];
 export function lightAt(hour: number) {
   const h = Math.min(25, Math.max(15, hour < 5 ? hour + 24 : hour)), i = Math.max(1, stops.findIndex((s) => s[0] >= h)), [a, b] = [stops[i - 1], stops[i]], t = (h - a[0]) / (b[0] - a[0]), m = (k: 2 | 3 | 4) => a[k] + (b[k] - a[k]) * t;

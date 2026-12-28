@@ -1,11 +1,19 @@
 // Plans are drawn on the ground: x to the right, z towards the street, y up. A ring runs so that its outside is on
 // the right hand of its edges in the frame (along, up, out), which makes that frame right-handed on every wall.
-import clip, { type MultiPolygon, type Polygon, type Ring } from "polygon-clipping";
+import clipping, { type MultiPolygon, type Polygon, type Ring } from "polygon-clipping";
 import { ShapeUtils, Vector2 } from "three";
 
 export type Point = [number, number];
 export type Shape = MultiPolygon;
-export { clip };
+/** The clipping library now and then loses its way where edges almost meet. Such a cut is made again with its corners on a
+ *  grid: first of a hundredth of a millimetre, at most of a millimetre. */
+const sure = (cut: "union" | "difference") => (first: Polygon | Shape, ...rest: (Polygon | Shape)[]): Shape => {
+  const snap = (q: unknown, grid: number): unknown => (typeof q === "number" ? Math.round(q / grid) * grid : (q as unknown[]).map((c) => snap(c, grid)));
+  let fault: unknown;
+  for (const grid of [0, 1e-5, 1e-4, 3e-4, 1e-3]) try { const [a, ...b] = grid ? ([first, ...rest].map((q) => snap(q, grid)) as (Polygon | Shape)[]) : [first, ...rest]; return clipping[cut](a, ...b); } catch (error) { fault = error; }
+  throw fault;
+};
+export const clip = { union: sure("union"), difference: sure("difference") };
 
 export const area = (ring: readonly Point[] | Ring) => { let s = 0; for (let i = 0; i < ring.length; i++) { const [a, b] = ring[i], [c, d] = ring[(i + 1) % ring.length]; s += a * d - c * b; } return s / 2; };
 export const areaOf = (shape: Shape) => shape.reduce((n, p) => n + Math.abs(area(p[0])) - p.slice(1).reduce((m, h) => m + Math.abs(area(h)), 0), 0);

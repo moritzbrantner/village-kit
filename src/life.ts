@@ -36,15 +36,20 @@ export function fire(hour: number, seed: number) {
 
 // ---- Wind
 
+/** After so many seconds the wind begins again, so that a clip of that length runs on without a jump. */
+export const ROUND = 34;
+/** Gusts: how strong, how often in one round, and when. */
+export const gusts = [[0.32, 2, 1], [0.18, 5, 0], [0.1, 12, 0.6]] as const, STEADY = 0.72;
+const turn = (times: number) => (times * Math.PI * 2) / ROUND;
 /** The wind at a second: a steady part and gusts. Its strength is in metres per second. */
-export const wind = (time: number, strength = 3) => strength * (0.72 + 0.32 * Math.sin(time * 0.37 + 1) + 0.18 * Math.sin(time * 0.91) + 0.1 * Math.sin(time * 2.3 + 0.6));
+export const wind = (time: number, strength = 3) => strength * gusts.reduce((n, [a, times, phase]) => n + a * Math.sin(turn(times) * time + phase), STEADY);
 export type Sign = { /** Metres from the hook to its middle. */ length: number; /** Share of the swing that is lost in a second. */ damping: number; /** How far a gust pushes it. */ push: number };
 const G = 9.81;
 /** The angle of a hanging sign. Each part of the wind drives a damped pendulum, and the answers add up, so this is the
  *  exact steady motion and not a guess: it satisfies θ'' + 2cθ' + (g/l)θ = push · wind(t). */
 export function swing(sign: Sign, time: number, strength = 3) {
   const w0 = G / sign.length, c = sign.damping, drive = (amplitude: number, w: number, phase: number) => { const a = w0 - w * w, b = 2 * c * w, k = amplitude / Math.hypot(a, b); return k * Math.sin(w * time + phase - Math.atan2(b, a)); };
-  return sign.push * strength * ((0.72 / w0) + drive(0.32, 0.37, 1) + drive(0.18, 0.91, 0) + drive(0.1, 2.3, 0.6));
+  return sign.push * strength * gusts.reduce((n, [a, times, phase]) => n + drive(a, turn(times), phase), STEADY / w0);
 }
 export type Cloth = { width: number; height: number; seed: number };
 /** A cloth pegged to a line by its top edge. `u` runs across and `v` down, both from 0 to 1. Every thread down keeps its
@@ -53,7 +58,7 @@ export function cloth(c: Cloth, u: number, v: number, time: number, strength = 3
   const n = 12, step = (c.height * v) / n;
   let out = 0, down = 0;
   for (let i = 0; i < n; i++) {
-    const q = (v * (i + 0.5)) / n, lift = Math.atan(0.03 * wind(time - q * 0.25 + c.seed, strength) ** 1.6) * (0.55 + 0.6 * q), wave = (0.1 + 0.05 * strength) * q * Math.sin(time * 5.1 - q * 5 + u * 3.2 + c.seed * 1.7) + 0.12 * q * Math.sin(time * 2.2 + u * 5.4 + c.seed);
+    const q = (v * (i + 0.5)) / n, lift = Math.atan(0.03 * wind(time - q * 0.25 + c.seed, strength) ** 1.6) * (0.55 + 0.6 * q), wave = (0.1 + 0.05 * strength) * q * Math.sin(time * turn(28) - q * 5 + u * 3.2 + c.seed * 1.7) + 0.12 * q * Math.sin(time * turn(12) + u * 5.4 + c.seed);
     out += Math.sin(lift + wave) * step; down += Math.cos(lift + wave) * step;
   }
   return [c.width * u, down, out];

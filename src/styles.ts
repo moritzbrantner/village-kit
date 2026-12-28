@@ -53,7 +53,7 @@ export const styles: Style[] = [
     paints: ["#8c2f22", "#c9962f", "#2f5a63", "#e6e0d0", "#40583a"], tints: ["#ffffff", "#f0e2cf", "#e4d4c4", "#fff0dc"], lamp: "#ffb060", ground: "#c9c6b8" }),
   make({ id: "hansa", title: "Hansa", about: "A brick town with stepped gables to the street, arched windows and red tiles.", build: "brick", cover: "tile", pitch: 1.28, end: "gable", eaves: 0.24, verge: -0.06, storey: 2.9, jetty: 0, wall: 0.36, plinth: 0.35, hearth: "between", gable: true, fence: "picket", bridge: "arch",
     use: { wall: "Brick", worn: "Brick worn", timber: "Oak", base: "Brick worn", stack: "Brick", cover: "Clay", aged: "Clay" },
-    paints: ["#2f5140", "#ece7da", "#7c2a22", "#2d4560", "#ece7da"], tints: ["#ffffff", "#f2ded2", "#fff0e4", "#e6d2c6"], lamp: "#ffc070", ground: "#cfc8c0" }),
+    paints: ["#2f5140", "#ece7da", "#7c2a22", "#2d4560", "#ece7da"], tints: ["#d9e4e6", "#d2cec8", "#e2dace", "#c8c4c2"], lamp: "#ffc070", ground: "#cfc8c0" }),
 ];
 export const style = (id: string) => styles.find((s) => s.id === id) ?? styles[0];
 

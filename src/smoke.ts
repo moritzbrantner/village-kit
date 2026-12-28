@@ -41,7 +41,7 @@ const fragment = /* glsl */ `
   float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
   void main() {
     vec2 q = spot * 1.7 + seed * 91.;
-    float cloud = noise(q) * .6 + noise(q * 2.3) * .28 + noise(q * 5.1) * .12, body = smoothstep(1., .1, length(spot) + (cloud - .5) * .9), alpha = body * fade * (.4 + .6 * cloud) * .42;
+    float cloud = noise(q) * .6 + noise(q * 2.3) * .28 + noise(q * 5.1) * .12, body = smoothstep(1., .1, length(spot) + (cloud - .5) * .9), alpha = body * fade * (.4 + .6 * cloud) * .62;
     if (alpha < .003) discard;
     gl_FragColor = vec4(color * light * (.7 + .5 * cloud), alpha);
     #include <tonemapping_fragment>

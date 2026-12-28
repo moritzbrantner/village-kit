@@ -6,6 +6,7 @@ import { type Drawn, drawVillage } from "../src/draw.ts";
 import { fire, swing } from "../src/life.ts";
 import { burning } from "../src/lamps.ts";
 import { Batch } from "../src/mesh.ts";
+import { along, lengthOf } from "../src/land.ts";
 import { noise3, smooth } from "../src/noise.ts";
 import { inside, type Point, toPath, toRing } from "../src/shape.ts";
 import { smoke } from "../src/smoke.ts";
@@ -17,11 +18,13 @@ import type { Shop } from "./shop.ts";
 import { type Cover, grass, terrain, type Tree, woods } from "./terrain.ts";
 import { water } from "./water.ts";
 
-const garden = "village-garden.kit.", trees = ["apple", "pear", "apple-2", "plum", "pear-2"];
+const trees = ["tree.apple", "tree.pear", "tree.plum"], tall = ["tree.oak", "tree.birch", "tree.oak-young", ...trees], hedge = ["bush.hawthorn-1", "bush.hawthorn-2", "bush.hazel-1", "bush.elder-1"];
 type Put = { key: string; at: Point; turn: number; size: number };
+/** The level of a piece to use at a distance, as its file says. */
+export const levelAt = (stage: Stage, key: string, d: number) => { const { files } = stage.piece(key); return files.findLast((f, i) => (f.distance ?? (f.level === "impostor" ? Infinity : i * 32)) <= d)?.level ?? "lod0"; };
 /** Many copies of one level of a piece in a few draw calls. */
 export async function copies(stage: Stage, key: string, level: string, places: THREE.Matrix4[]) {
-  const group = new THREE.Group(), { scene } = await stage.load(garden + key, level);
+  const group = new THREE.Group(), { scene } = await stage.load(key, level);
   scene.updateMatrixWorld(true);
   scene.traverse((o) => {
     const from = o as THREE.Mesh;
@@ -56,7 +59,7 @@ export async function settlement(stage: Stage, style: Style, shop: Shop, options
         const on = smooth(w.half + 0.5 + edge, w.half - 0.35 + edge, d);
         cobbles = Math.max(cobbles, w.kind === "street" ? on * paved : 0);
         // Grass grows between the ruts of a lane.
-        dirt = Math.max(dirt, on * (0.55 + 0.45 * smooth(0.55, 0.15, Math.abs(d - 0.8))) * (w.kind === "lane" ? 0.85 : 1), smooth(w.half + 1.5 + 2 * edge, w.half, d) * 0.62);
+        dirt = Math.max(dirt, on * (w.kind === "lane" ? 1 - 0.5 * smooth(0.45, 0.1, d) * smooth(0.35, 0.6, fine) : 1), smooth(w.half + 1.5 + 2 * edge, w.half, d) * 0.62);
       }
       const s = toRing(square, x, z), inner = inside(square, x, z);
       cobbles = Math.max(cobbles, inner ? smooth(town ? -0.6 : 0.1, town ? 0.1 : 1.6, s + edge) : smooth(town ? 0.8 : 0.2, 0, s - edge * 0.5));
@@ -83,9 +86,7 @@ export async function settlement(stage: Stage, style: Style, shop: Shop, options
   const puts: Put[] = [];
   const put = (key: string, at: Point, turn: number, size = 1) => puts.push({ key, at, turn, size });
   for (const p of drawn.rest) {
-    if (p.kind === "tree") put(r.pick(trees), p.at, p.turn, r.range(1.05, 1.45));
-    else if (p.kind === "beds") { const crops = ["beans", "cabbage", "herbs", "leek"], c = Math.cos(p.turn), s = Math.sin(p.turn); for (const k of [-0.75, 0.75]) { const at: Point = [p.at[0] + s * k, p.at[1] + c * k], crop = r.pick(crops); put(r() < 0.5 ? "bed.raised" : "bed.dug", at, p.turn); put(`crop.${crop}`, at, p.turn); } }
-    else { const key = ({ haystack: "yard.haystack", trough: "yard.trough", chopping: "yard.chopping-block", cart: "yard.handcart" } as Record<string, string>)[p.kind]; if (key) put(key, p.at, p.turn, p.kind === "cart" ? 1.05 : 1); }
+    if (p.kind === "tree") put(r.pick(trees), p.at, p.turn, r.range(0.85, 1.15));
   }
   // Orchards and hedgerow trees outside the fences. None may stand between the viewer and the square.
   const blocks = (x: number, z: number, room: number) => { const dx = x - eye[0], dz = z - eye[1], t = dx * ahead[0] + dz * ahead[1], s = Math.abs(dx * ahead[1] - dz * ahead[0]); return t > -6 && t < 46 && s < room + Math.max(0, t) * 0.5; }, stand: Point[] = [];
@@ -94,10 +95,17 @@ export async function settlement(stage: Stage, style: Style, shop: Shop, options
     const a = r() * 7, d = 26 + 74 * Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (blocks(x, z, 7) || toWay(v, x, z) < 2.4 || inYard(x, z) || !free(v, x, z, 1.9) || v.lots.some((l) => toRing(l.foot, x, z) < 4.4) || (river && river.distance(x, z) < river.half + 1.6) || noise3(x * 0.05, 1, z * 0.05, 41) < 0.42 || stand.some((p) => Math.hypot(p[0] - x, p[1] - z) < 4.6)) continue;
     stand.push([x, z]);
-    put(r.pick(trees), [x, z], r() * 7, r.range(1.15, 1.75));
+    const big = !inYard(x, z) && !v.lots.some((l) => toRing(l.foot, x, z) < 9);
+    put(r.pick(big ? tall : trees), [x, z], r() * 7, r.range(0.85, 1.2));
+  }
+  // Hedges grow along the lanes outside the village, with gaps.
+  for (const w of v.ways) for (const side of [1, -1]) for (let s = 30, long = Math.min(96, lengthOf(w.line)); s < long; s += 1.7 + 1.1 * r()) {
+    const { at: [x, z] } = along(w.line, s, side * (w.half + 1.9 + 0.5 * r()));
+    if (noise3(s * 0.06, side * 5, w.half + w.line[0][1], 43) < 0.5 || blocks(x, z, 3) || toWay(v, x, z) < 1.2 || !free(v, x, z, 1) || v.lots.some((l) => toRing(l.foot, x, z) < 3 || inside(l.foot, x, z)) || inYard(x, z) || (river && river.distance(x, z) < river.half + 2)) continue;
+    put(r.pick(hedge), [x, z], r() * 7, r.range(0.8, 1.35));
   }
   const sets = new Map<string, THREE.Matrix4[]>(), up = new THREE.Vector3(0, 1, 0);
-  for (const p of puts) { const d = Math.hypot(p.at[0] - eye[0], p.at[1] - eye[1]), level = trees.includes(p.key) ? (d < 34 ? "lod0" : d < 75 ? "lod1" : "lod2") : d < 40 ? "lod0" : "lod1", k = `${p.key}|${level}`; sets.set(k, [...(sets.get(k) ?? []), new THREE.Matrix4().compose(new THREE.Vector3(p.at[0], v.ground(...p.at) - 0.03, p.at[1]), new THREE.Quaternion().setFromAxisAngle(up, p.turn), new THREE.Vector3().setScalar(p.size))]); }
+  for (const p of puts) { const d = Math.hypot(p.at[0] - eye[0], p.at[1] - eye[1]), level = levelAt(stage, p.key, d / (trees.includes(p.key) || tall.includes(p.key) ? 1.3 : 1.6)), k = `${p.key}|${level}`; sets.set(k, [...(sets.get(k) ?? []), new THREE.Matrix4().compose(new THREE.Vector3(p.at[0], v.ground(...p.at) - 0.03, p.at[1]), new THREE.Quaternion().setFromAxisAngle(up, p.turn), new THREE.Vector3().setScalar(p.size))]); }
   for (const group of await Promise.all([...sets].map(([k, places]) => copies(stage, ...(k.split("|") as [string, string]), places)))) object.add(group);
   const far: Tree[] = [];
   for (let i = 0; i < 40_000 && far.length < 3600; i++) {
@@ -109,7 +117,7 @@ export async function settlement(stage: Stage, style: Style, shop: Shop, options
   object.add(woods(v.ground, far, seed));
   const rank = (x: number, z: number) => Math.max(0, ...v.lots.filter((l) => Math.abs(x - l.at[0]) < 24 && Math.abs(z - l.at[1]) < 24).map((l) => { const d = toRing(l.foot, x, z); return d < 1 ? smooth(1, 0.4, d) * smooth(0.45, 0.62, noise3(x * 0.4, 2, z * 0.4, 25)) * smooth(0.9, 1.6, toPath(l.path, x, z)) : 0; }));
   const wet = (x: number, z: number) => !!river && river.distance(x, z) < river.half + 0.6;
-  object.add(grass(v.ground, cover, onto(9), { count: options.blades ?? 6000, cards: options.cards ?? 60_000, reach: 13, far: 88, seed, keepOff: (x, z) => wet(x, z) || !free(v, x, z, 0.12), rank, tall: (x, z) => (inYard(x, z) ? 0.6 : 0.62 + 0.5 * smooth(0, 9, toWay(v, x, z))) }));
+  object.add(grass(v.ground, cover, onto(8), { eye, ahead, count: options.blades ?? 7500, cards: options.cards ?? 60_000, reach: 13, far: 88, seed, keepOff: (x, z) => wet(x, z) || !free(v, x, z, 0.12), rank, tall: (x, z) => (inYard(x, z) ? 0.6 : 0.62 + 0.5 * smooth(0, 9, toWay(v, x, z))) }));
 
   // ---- What moves.
   const clothes = hangings(drawn.lines, shop.finish("linen"));

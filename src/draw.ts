@@ -35,7 +35,7 @@ export function join(parts: THREE.Object3D[], name = "village"): THREE.Group {
   return out;
 }
 
-export type Drawn = { object: THREE.Group; houses: House[]; /** The mouths of the chimneys, and the lamps, in the world. */ flues: { lot: string; at: V3 }[]; lights: Light[]; /** What moves, for the caller to draw each second: washing lines, and signs on their hooks. */ lines: Line[]; signs: { kind: SignKind; at: V3; turn: number; seed: number }[]; /** Trees, beds and the like, which come from other files. */ rest: Prop[]; triangles: number };
+export type Drawn = { object: THREE.Group; houses: House[]; /** The mouths of the chimneys, and the lamps, in the world. */ flues: { lot: string; at: V3 }[]; lights: Light[]; /** What moves, for the caller to draw each second: washing lines, and signs on their hooks. */ lines: Line[]; signs: { kind: SignKind; at: V3; turn: number; seed: number }[]; /** Trees, which come from other files. */ rest: Prop[]; triangles: number };
 export type DrawOptions = { /** Places seen from near, where every nail counts. */ near?: Point[]; fine?: number; far?: number };
 export function drawVillage(v: Village, finish: Finish, { near = [], fine = 26, far = 70 }: DrawOptions = {}): Drawn {
   const parts: THREE.Object3D[] = [], houses: House[] = [], flues: Drawn["flues"] = [], lights: Light[] = [], lines: Drawn["lines"] = [], signs: Drawn["signs"] = [], rest: Prop[] = [];
@@ -60,6 +60,7 @@ export function drawVillage(v: Village, finish: Finish, { near = [], fine = 26, 
     const b = of(p.at), at: V3 = [p.at[0], v.ground(...p.at), p.at[1]];
     if (p.kind === "lamp") lights.push(lampPost(b, at, p.turn));
     else if (p.kind === "washing") lines.push(washing(b, at, p.turn, i));
+    else if (p.kind === "beds") for (const k of [-0.75, 0.75]) { const z: Point = [p.at[0] + Math.sin(p.turn) * k, p.at[1] + Math.cos(p.turn) * k]; things[(["bed-cabbage", "bed-leek", "bed-beans"] as const)[(i * 5 + (k > 0 ? 1 : 0)) % 3]](b, [z[0], v.ground(...z), z[1]], p.turn); }
     else if (p.kind.startsWith("sign-")) {
       // Above the heads of people, on the wall that is outermost there.
       const l = v.lots.find((q) => q.id === p.lot)!, out = v.style.jetty && (l.options.storeys ?? 1) > 1 ? v.style.jetty : 0, high = out ? v.style.storey + 0.75 : 2.35, w = toWorld(p.at, p.turn, [0, out]), kind = p.kind.slice(5) as SignKind;
