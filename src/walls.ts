@@ -3,9 +3,10 @@
 import { type Batch, blend, hex, type Tint, times, type V3, vec, white } from "./mesh.ts";
 import { type Frame, type Member } from "./frame.ts";
 import { noise3 } from "./noise.ts";
-import type { Edge } from "./roof.ts";
+import { type Edge, split } from "./roof.ts";
 import { type Layout, onWall, type Opening, topAt, type Wall } from "./rooms.ts";
-import { area, clip, cut, inside, type Point, type Shape, steps, tiled } from "./shape.ts";
+import { type Range, rangeHeight } from "./plan.ts";
+import { across, area, clip, cut, inside, outOf, place, type Point, type Shape, steps, tiled } from "./shape.ts";
 import type { Role } from "./styles.ts";
 
 export type Ground = (x: number, z: number) => number;
@@ -48,8 +49,7 @@ export function sheet(b: Batch, w: Wall, role: Role, out: number, shape: Shape, 
     if (!patch || !b.detail) { show(role, loop, tint); continue; }
     for (let i = 1; i + 1 < loop.length; i++) {
       const t = [loop[0], loop[i], loop[i + 1]], n = t.map(([u, v]) => patch.where(u, v));
-      const side = (k: number) => { const o: Point[] = []; t.forEach((p, j) => { const q = t[(j + 1) % 3], x = n[j] * k, y = n[(j + 1) % 3] * k; if (x >= 0) o.push(p); if (x > 0 && y < 0 || x < 0 && y > 0) o.push([p[0] + ((q[0] - p[0]) * x) / (x - y), p[1] + ((q[1] - p[1]) * x) / (x - y)]); }); return o; };
-      const old = side(1), fresh = side(-1);
+      const old = split(t, n, 1), fresh = split(t, n, -1);
       if (old.length > 2) show(patch.role, old, patch.tint ?? tint);
       if (fresh.length > 2) show(role, fresh, tint);
     }
@@ -60,7 +60,7 @@ function reveal(b: Batch, w: Wall, role: Role, ring: Point[], from: number, to: 
   const s = b.span[role];
   ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; b.face(role, [onWall(w, ...p, from), onWall(w, ...q, from), onWall(w, ...q, to), onWall(w, ...p, to)], [[p[0] / s, p[1] / s], [q[0] / s, q[1] / s], [q[0] / s, (q[1] + from - to) / s], [p[0] / s, (p[1] + from - to) / s]], times(tint, 0.8)); });
 }
-export const wallShape = (w: Wall, low = w.y0, lift = 0): Shape => { const over = w.top.some((c) => Math.abs(c[1] - w.top[0][1]) > 0.01) ? lift : Math.min(0, lift); return [[[[0, low], [w.length, low], ...[...w.top].reverse().map(([u, y]): Point => [u, y + over])]]]; };
+export const wallShape = (w: Wall, low = w.y0, lift = 0): Shape => { const over = w.roof ? lift : 0; return [[[[0, low], [w.length, low], ...[...w.top].reverse().map(([u, y]): Point => [u, y + over])]]]; };
 /** Whether the wall turns inwards at its start or end, where another wall comes towards you. */
 function corner(l: Layout, w: Wall, end: 0 | 1): "out" | "in" | "on" {
   const p = end ? w.b : w.a, d = end ? 1 : -1, a = alongOf(w), test = (s: number, o: number) => l.plan.floor(w.storey).some((r) => inside(r, p[0] + a[0] * d * s + w.out[0] * o, p[1] + a[2] * d * s + w.out[1] * o));
@@ -94,6 +94,7 @@ export function skin(d: Dressing) {
     }
     for (const o of w.openings) if (o.kind === "window") window(d, b, w, o); else doorway(d, b, w, o);
   }
+  for (const r of p.ranges) if (r.kind === "dormer") dormer(d, r);
   plinth(d);
   soffits(d);
   timbers(d);
@@ -101,6 +102,25 @@ export function skin(d: Dressing) {
 }
 /** One range ends in this wall and nothing else touches its slopes. */
 const pureGable = (l: Layout, w: Wall) => { if (!w.roof || w.top.length !== 3 || Math.abs(w.top[0][1] - w.top[2][1]) > 0.05) return false; const r = l.plan.ranges[w.range]; return r.kind === "range" && [0.1, 0.5, 0.9].every((k) => { const [x, , z] = onWall(w, w.length * k, 0, 0.3); return l.plan.roof(x, z) < topAt(w, w.length * k) - 0.4; }); };
+
+/** The front and the cheeks of a dormer. They stand on the roof that it breaks through. */
+function dormer(d: Dressing, r: Range) {
+  const { layout: l, roof: b } = d, { style, plan: p } = l, host = (x: number, z: number) => rangeHeight(p.ranges[r.host!], x, z), half = r.span / 2, front = r.length / 2, frame = style.build === "frame", role: Role = frame ? "wall" : style.build === "brick" ? "wall" : "board", tint = role === "board" ? d.frames : d.tint;
+  const make = (a: Point, c: Point, top: Point[]): Wall => { const length = Math.hypot(c[0] - a[0], c[1] - a[1]); return { id: `dormer${r.id}`, storey: 0, range: r.id, a, b: c, out: outOf(a, c), length, y0: 0, roof: true, top, openings: [] }; };
+  const face = make(place(r, front, half), place(r, front, -half), [[0, r.eave], [half, r.ridge], [r.span, r.eave]]), turn = Math.sign(face.out[0] * r.along[0] + face.out[1] * r.along[1]);
+  const wall = turn > 0 ? face : make(place(r, front, -half), place(r, front, half), face.top), low = host(...place(r, front, 0)) - 0.1, o: Opening = { id: `dormer${r.id}`, kind: "window", u: half, wide: r.span - 0.42, low: low + 0.36, high: r.eave - 0.02, arch: style.build === "brick" ? 0.12 : 0, room: "loft" };
+  const board: Shape = clip.difference([[[[0, low], [r.span, low], [r.span, r.eave], [half, r.ridge - 0.02], [0, r.eave]]]], [hole(o)]);
+  sheet(b, wall, role, frame ? -0.03 : 0, board, { tint });
+  reveal(b, wall, frame ? "timber" : role, hole(o), 0, -0.2, tint);
+  d.hours.set(o.id, d.hours.get(o.id) ?? { on: 0, off: 0 });
+  window(d, b, wall, o);
+  if (b.detail) { const post = frame ? "timber" as const : "paint" as const, c: Tint = frame ? [0.9, 0.88, 0.86] : d.frames; for (const u of [0.07, r.span - 0.07]) b.beam(post, onWall(wall, u, low, -0.03), onWall(wall, u, r.eave + 0.02, -0.03), 0.13, 0.13, { up: outOfWall(wall), tint: c }); for (const v of [o.low - 0.06, o.high + 0.06]) b.beam(post, onWall(wall, 0, v, -0.02), onWall(wall, r.span, v, -0.02), 0.12, 0.12, { tint: c }); }
+  for (const s of [-1, 1]) {
+    // From the front back to where the slope swallows the cheek.
+    const f = place(r, front, s * half), h0 = host(...f), rise = (host(...place(r, -front, s * half)) - h0) / r.length, back = Math.min(r.length, (r.eave - h0) / rise), e = place(r, front - back, s * half), way = outOf(f, e), side = across(r.along), out = (way[0] * side[0] + way[1] * side[1]) * s > 0, w = out ? make(f, e, [[0, r.eave], [back, r.eave]]) : make(e, f, [[0, r.eave], [back, r.eave]]);
+    sheet(b, w, role, 0, [[out ? [[0, h0 - 0.1], [back, r.eave], [0, r.eave]] : [[back, h0 - 0.1], [back, r.eave], [0, r.eave]]]], { tint: times(tint, 0.95) });
+  }
+}
 
 // ---- The frame
 
@@ -273,13 +293,13 @@ function logs(d: Dressing, b: Batch, w: Wall) {
     if (v - radius * 0.6 > top) break;
     if (!w.roof && v > w.y0 + storey + 0.01) break;
     // Where the roof is higher than this log.
-    const spans: Point[] = [];
+    const tight = l.plan.ranges[w.range].kind === "tower" && w.roof && v > top - 0.75, far = (e: string) => (tight && e === "out" ? 0 : reach(e)), spans: Point[] = [];
     let from: number | undefined;
     for (let i = 0; i <= 80; i++) { const u = (w.length * i) / 80, ok = topAt(w, u) > v + (w.top.length > 2 ? radius * 0.75 : -0.02); if (ok && from === undefined) from = u; if ((!ok || i === 80) && from !== undefined) { spans.push([from, u]); from = undefined; } }
     const holes = w.openings.filter((o) => o.low < v + radius * 0.4 && o.high > v - radius * 0.4).map((o): Point => [o.u - o.wide / 2 - 0.02, o.u + o.wide / 2 + 0.02]).sort((x, y) => x[0] - y[0]);
     for (const [s0, s1] of spans) {
-      let u = s0 < 0.02 ? -reach(end[0]) - (end[0] === "out" ? 0.05 * r() : 0) : s0;
-      const last = s1 > w.length - 0.02 ? w.length + reach(end[1]) + (end[1] === "out" ? 0.05 * r() : 0) : s1;
+      let u = s0 < 0.02 ? -far(end[0]) - (!tight && end[0] === "out" ? 0.05 * r() : 0) : s0;
+      const last = s1 > w.length - 0.02 ? w.length + far(end[1]) + (!tight && end[1] === "out" ? 0.05 * r() : 0) : s1;
       for (const [h0, h1] of [...holes.filter((q) => q[1] > u && q[0] < last), [last, last] as Point]) {
         if (h0 - u > 0.05) { const k = 0.74 + 0.34 * r(), size = radius * (0.97 + 0.06 * r()), turn = r() < 0.5, p0 = vec.add(onWall(w, 0, v, -t / 2), a, u), p1 = vec.add(onWall(w, 0, v, -t / 2), a, Math.min(h0, last)); b.log("wall", turn ? p0 : p1, turn ? p1 : p0, size, { tint: times(d.tint, [k, k * 0.98, k * 0.95]), taper: 0.95, rough: 0.006, sides: b.detail > 1 ? 10 : 6 }); }
         u = Math.max(u, h1);
@@ -376,7 +396,7 @@ function doorway(d: Dressing, b: Batch, w: Wall, o: Opening) {
   if (o.wide > 1.3 || !b.detail) return;
   // A hood keeps the rain off the threshold.
   const jut = w.y0 + d.layout.plan.storey < o.high + 0.6 && d.layout.plan.storeys > 1 && style.jetty > 0;
-  if (jut || style.build === "brick") return;
+  if (jut || style.build === "brick" || topAt(w, o.u) - o.high < 0.85) return;
   const wide = o.wide + 0.55, y = o.high + 0.34, deep = 0.75, fall = 0.3, slab = style.build === "stone";
   for (const s of [-1, 1]) { const u = o.u + s * (wide / 2 - 0.12); b.beam(slab ? "timber" : wood, onWall(w, u, y - 0.6, 0), onWall(w, u, y - 0.08 - fall * 0.7, deep * 0.78), 0.08, 0.09, { tint }); b.beam(slab ? "timber" : wood, onWall(w, u, y - 0.03, -0.02), onWall(w, u, y - 0.03 - fall, deep), 0.08, 0.1, { tint }); b.beam(slab ? "timber" : wood, onWall(w, u, y - 0.62, 0.03), onWall(w, u, y - 0.03, 0.03), 0.08, 0.06, { up: outOfWall(w), tint }); }
   const rows = b.detail > 1 ? 4 : 2, cols = b.detail > 1 ? 6 : 3;

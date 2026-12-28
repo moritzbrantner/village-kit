@@ -42,7 +42,12 @@ export function board(plane: Plane) {
 export type RoofOptions = { wear: number; seed: number | string; tint?: Tint };
 export function roofing(b: Batch, p: HousePlan, cover: Cover, options: RoofOptions) {
   const list = patches(p), folds = edges(p, list);
-  if (cover === "thatch" || cover === "turf") skins(b, p, folds, cover, options);
+  if (cover === "thatch" || cover === "turf") {
+    skins(b, p, folds, cover, options);
+    // A spire is too steep for straw and turf. It wears oak shingles.
+    for (const patch of list) if (patch.range.kind === "tower") courses(b, patch, "slate", options, "board");
+    for (const f of folds) if (f.kind === "hip" && f.range.kind === "tower") caps(b, f, "slate", "board");
+  }
   else {
     for (const patch of list) courses(b, patch, patch.range.kind === "tower" ? "slate" : cover, options);
     for (const f of folds) if (f.kind === "ridge" || f.kind === "hip") caps(b, f, cover);
@@ -66,9 +71,9 @@ function under(b: Batch, list: Patch[], cover: Cover) {
 }
 const turned = (shape: Shape, map: (p: Point) => Point): Shape => shape.map((poly) => poly.map((r) => r.map((c) => map(c as Point))));
 
-function courses(b: Batch, { plane, shape }: Patch, cover: Cover, { wear, tint = white }: RoofOptions) {
+function courses(b: Batch, { plane, shape }: Patch, cover: Cover, { wear, tint = white }: RoofOptions, role: "cover" | "board" = "cover") {
   const q = board(plane), flat = turned(shape, q.flat), tri = triangles(flat).map((t) => (area(t) > 0 ? t : [...t].reverse())), r = b.random, coarse = b.detail > 1 ? 1 : b.detail ? 1.9 : 3.6;
-  const sides = flat.flatMap((poly) => poly.flatMap((ring) => ring.slice(0, -1).map((c, i) => [c, ring[i + 1]] as [Point, Point]))), all = flat.flat(2) as Point[], low = Math.min(...all.map((c) => c[1])), top = Math.max(...all.map((c) => c[1]));
+  const sides = flat.flatMap((poly) => poly.flatMap((ring) => ring.map((c, i) => [c, ring[(i + 1) % ring.length]] as [Point, Point]))), all = flat.flat(2) as Point[], low = Math.min(...all.map((c) => c[1])), top = Math.max(...all.map((c) => c[1]));
   /** Where a line across the slope lies on the roof. */
   const line = (t: number) => { const s = sides.filter(([a, c]) => a[1] > t !== c[1] > t).map(([a, c]) => a[0] + ((c[0] - a[0]) * (t - a[1])) / (c[1] - a[1])).sort((x, y) => x - y); return Array.from({ length: s.length >> 1 }, (_, i) => [s[2 * i], s[2 * i + 1]] as Point); };
   const pan = cover === "tile";
@@ -87,18 +92,18 @@ function courses(b: Batch, { plane, shape }: Patch, cover: Cover, { wear, tint =
         const n = pan ? (b.detail > 1 ? 4 : b.detail ? 2 : 1) : 1, roll = (x: number) => (pan ? 0.026 * Math.sin((x - 0.12) * Math.PI * 2) + 0.028 : 0) * Math.sqrt(coarse), bottom = t - slip;
         // The foot of each course lies on the head of the one below.
         const lift = (x: number, tt: number) => roll(x) + thick + 0.034 * Math.sqrt(coarse) * (1 - (tt - bottom) / (t1 - bottom)) + skew * (x - 0.5);
-        const shift: Point = [r(), r()], sp = b.span.cover;
+        const shift: Point = [r(), r()], sp = b.span[role];
         for (let k = 0; k < n; k++) {
           const a0 = s + gap + ((w - 2 * gap) * k) / n, a1 = s + gap + ((w - 2 * gap) * (k + 1)) / n, x = (v: number) => (v - s) / w;
           const whole = !bend && rows.every((l) => l.some((i) => i[0] <= a0 && i[1] >= a1)) && bottom >= low;
           const tile = whole ? [[[a0, bottom], [a1, bottom], [a1, t1], [a0, t1]] as Point[]] : tri.map((c) => cut(cut(cut(cut(c, 1, 0, a0), -1, 0, -a1), 0, 1, bottom), 0, -1, -t1)).filter((c) => c.length > 2);
           for (const c of tile) {
-            b.face("cover", c.map(([u, v]) => q.at(u, v, lift(x(u), v))), c.map(([u, v]) => [u / sp + shift[0], v / sp + shift[1]] as const), mine);
+            b.face(role, c.map(([u, v]) => q.at(u, v, lift(x(u), v))), c.map(([u, v]) => [u / sp + shift[0], v / sp + shift[1]] as const), mine);
             c.forEach((p0, i) => {
               const p1 = c[(i + 1) % c.length], foot = Math.abs(p0[1] - bottom) < 1e-6 && Math.abs(p1[1] - bottom) < 1e-6, flank = Math.abs(p0[0] - p1[0]) < 1e-6 && (Math.abs(p0[0] - s - gap) < 1e-6 && !k || Math.abs(p0[0] - s1 + gap) < 1e-6 && k === n - 1);
               if (!foot && !(b.detail > 1 && flank && !pan) && !(!whole && onSide(sides, p0, p1))) return;
               const h0 = lift(x(p0[0]), p0[1]), h1 = lift(x(p1[0]), p1[1]), d = foot && pan ? 0.03 : thick + 0.012;
-              b.face("cover", [q.at(...p0, h0 - d), q.at(...p1, h1 - d), q.at(...p1, h1), q.at(...p0, h0)], [[p0[0] / sp, 0], [p1[0] / sp, 0], [p1[0] / sp, 0.03], [p0[0] / sp, 0.03]], times(mine, foot ? 0.62 : 0.7));
+              b.face(role, [q.at(...p0, h0 - d), q.at(...p1, h1 - d), q.at(...p1, h1), q.at(...p0, h0)], [[p0[0] / sp, 0], [p1[0] / sp, 0], [p1[0] / sp, 0.03], [p0[0] / sp, 0.03]], times(mine, foot ? 0.62 : 0.7));
             });
           }
         }
@@ -111,13 +116,13 @@ function courses(b: Batch, { plane, shape }: Patch, cover: Cover, { wear, tint =
 const onSide = (sides: [Point, Point][], a: Point, c: Point) => { const m: Point = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]; return sides.some(([p, q]) => Math.abs((q[0] - p[0]) * (m[1] - p[1]) - (q[1] - p[1]) * (m[0] - p[0])) < 1e-5 * Math.hypot(q[0] - p[0], q[1] - p[1])); };
 
 /** Ridge and hip stones, or half-round tiles in mortar, each lapped over the last. */
-function caps(b: Batch, e: Edge, cover: Cover) {
+function caps(b: Batch, e: Edge, cover: Cover, role: "cover" | "board" = "cover") {
   const way = vec.sub(e.to, e.from), length = vec.length(way), size = (cover === "tile" ? 0.36 : 0.52) * (b.detail > 1 ? 1 : 2), n = Math.max(1, Math.round(length / size)), up = e.kind === "ridge" ? 0.03 : 0.045;
   for (let i = 0; i < n; i++) {
     const a = vec.add(e.from, way, i / n), c = vec.add(e.from, way, Math.min(1, (i + 1.08) / n)), tone = 0.62 + 0.38 * b.random();
     a[1] += up + 0.012 * b.random(); c[1] += up + 0.02;
     if (cover === "tile") b.log("cover", a, c, 0.115, { tint: [tone, tone * 0.95, tone * 0.92], sides: b.detail > 1 ? 9 : 5, taper: 0.9, ends: false });
-    else b.beam("cover", a, c, 0.3, 0.13, { tint: [tone, tone, tone * 0.96], bevel: 0.05 });
+    else b.beam(role, a, c, 0.3, 0.13, { tint: [tone, tone, tone * 0.96], bevel: 0.05 });
   }
 }
 
@@ -129,12 +134,13 @@ type Skin = { shape: Shape; top(x: number, z: number): number; ground(x: number,
 export function skinsOf(p: HousePlan, cover: "thatch" | "turf"): Skin[] {
   const thick = cover === "thatch" ? 0.42 : 0.24, k = cover === "thatch" ? 0.55 : 0.3, groups: Range[][] = [];
   for (const r of p.ranges) {
+    if (r.kind === "tower") continue;
     const host = r.host !== undefined ? p.ranges[r.host] : undefined, beside = host && r.kind === "range" && Math.abs(r.along[0] * host.along[0] + r.along[1] * host.along[1]) < 0.5 && Math.abs(host.eave - r.eave) < 1e-6;
     const home = beside ? groups.find((g) => g.includes(host)) : undefined;
     if (home) home.push(r); else groups.push([r]);
   }
   return groups.map((g) => {
-    const others = p.ranges.filter((r) => !g.includes(r) && r.walls.length && r.ridge > Math.max(...g.map((q) => q.eave)) && g.some((q) => q.host === r.id));
+    const others = p.ranges.filter((r) => !g.includes(r) && r.walls.length && r.ridge > Math.max(...g.map((q) => q.eave)) && (r.kind === "tower" || g.some((q) => q.host === r.id && q.kind !== "dormer")));
     const joined = union(g.map((r) => r.cover)), shape = others.length ? clip.difference(joined, ...others.map((o) => [o.walls[o.walls.length - 1]] as [Point[]])) : joined, outer = rings(shape);
     const one = (r: Range, x: number, z: number, soft: number) => {
       let y = Infinity;
@@ -157,6 +163,8 @@ export function skinsOf(p: HousePlan, cover: "thatch" | "turf"): Skin[] {
   });
 }
 
+/** The part of a triangle where a number given at its corners has the sign of `k`. */
+export function split(t: Point[], n: number[], k: number) { const o: Point[] = []; t.forEach((p, j) => { const q = t[(j + 1) % 3], x = n[j] * k, y = n[(j + 1) % 3] * k; if (x >= 0) o.push(p); if (x > 0 && y < 0 || x < 0 && y > 0) o.push([p[0] + ((q[0] - p[0]) * x) / (x - y), p[1] + ((q[1] - p[1]) * x) / (x - y)]); }); return o; }
 function skins(b: Batch, p: HousePlan, folds: Edge[], cover: "thatch" | "turf", { wear, seed, tint = white }: RoofOptions) {
   const size = b.detail > 1 ? 0.22 : b.detail ? 0.42 : 0.9;
   const number = typeof seed === "number" ? seed : seed.length;
@@ -173,9 +181,11 @@ function skins(b: Batch, p: HousePlan, folds: Edge[], cover: "thatch" | "turf", 
       const loop = area(cell) < 0 ? cell : [...cell].reverse(), cx = loop.reduce((n, c) => n + c[0], 0) / loop.length, cz = loop.reduce((n, c) => n + c[1], 0) / loop.length, plane = skin.plane(cx, cz);
       let q = boards.get(plane);
       if (!q) boards.set(plane, q = board(plane));
-      const old = wear * 0.9 + (noise3(cx * 0.6, number, cz * 0.6, 45) - 0.5) * 0.7 > 0.5, role = old ? "aged" : "cover", s = b.span[role], pts = loop.map(corner);
-      const tone = 0.86 + 0.14 * noise3(cx * 0.35, 3, cz * 0.35, 46);
-      b.face(role, pts.map((c) => c[0]), loop.map((c) => { const [u, v] = q.flat(c); return [u / s, v / s] as const; }), times(tint, tone), pts.map((c) => c[1]));
+      const age = ([x, z]: Point) => wear * 0.9 + (noise3(x * 0.6, number, z * 0.6, 45) - 0.5) * 0.7 + (noise3(x * 2.4, number, z * 2.4, 47) - 0.5) * 0.12 - 0.5;
+      const show = (role: "aged" | "cover", part: Point[]) => { if (part.length < 3) return; const s = b.span[role], pts = part.map(corner); b.face(role, pts.map((c) => c[0]), part.map((c) => { const [u, v] = q.flat(c); return [u / s, v / s] as const; }), part.map(([x, z]) => times(tint, 0.86 + 0.14 * noise3(x * 0.35, 3, z * 0.35, 46))), pts.map((c) => c[1])); };
+      const ages = loop.map(age);
+      if (ages.every((a) => a >= 0) || ages.every((a) => a < 0) || !b.detail) show(ages[0] >= 0 ? "aged" : "cover", loop);
+      else for (let i = 1; i + 1 < loop.length; i++) { const t = [loop[0], loop[i], loop[i + 1]], n = [ages[0], ages[i], ages[i + 1]]; show("aged", split(t, n, 1)); show("cover", split(t, n, -1)); }
     }
     // The edge: straw cut square, or sods held by a log.
     for (const ring of outer) for (let i = 0; i < ring.length; i++) {
@@ -191,7 +201,7 @@ function skins(b: Batch, p: HousePlan, folds: Edge[], cover: "thatch" | "turf", 
     }
     if (cover === "turf") grow(b, skin, outer, number, wear);
   }
-  for (const f of folds) if (cover === "thatch" && f.kind === "ridge" && f.range.kind !== "lean") cap(b, p, f, wear, tint);
+  for (const f of folds) if (cover === "thatch" && f.kind === "ridge" && f.range.kind !== "lean" && f.range.kind !== "tower") cap(b, p, f, wear, tint);
 }
 
 /** The ridge of a straw roof: a saddle of fresh straw with a cut edge, pinned down by hazel rods. */
@@ -208,10 +218,10 @@ function cap(b: Batch, p: HousePlan, f: Edge, wear: number, tint: Tint) {
     for (let k = 0; k + 1 < rows.length; k++) {
       const quad = [drop(i, side, rows[k], thick), drop(i, side, rows[k + 1], thick), drop(i + 1, side, rows[k + 1], thick), drop(i + 1, side, rows[k], thick)], uv = [[i, rows[k]], [i, rows[k + 1]], [i + 1, rows[k + 1]], [i + 1, rows[k]]].map(([j, v]) => [(length * j) / n / s, (v * reach) / s] as const);
       const normal = vec.unit([along[2] * side * rows[k + 1] * 1.4, 1, -along[0] * side * rows[k + 1] * 1.4]);
-      b.face("cover", side > 0 ? quad : quad.reverse(), side > 0 ? uv : [...uv].reverse(), tone, normal);
+      b.face("cover", side < 0 ? quad : quad.reverse(), side < 0 ? uv : [...uv].reverse(), tone, normal);
     }
     const lipA = drop(i, side, 1, thick), lipB = drop(i + 1, side, 1, thick), quad = [lipB, lipA, drop(i, side, 1, -0.02), drop(i + 1, side, 1, -0.02)];
-    b.face("cover", side > 0 ? quad : quad.reverse(), [[0, 0.1], [0.1, 0.1], [0.1, 0], [0, 0]], times(tone, 0.5));
+    b.face("cover", side < 0 ? quad : quad.reverse(), [[0, 0.1], [0.1, 0.1], [0.1, 0], [0, 0]], times(tone, 0.5));
   }
   if (b.detail < 2 || small) return;
   const rod = (i: number, side: number, share: number) => drop(i, side, share, thick + 0.012);

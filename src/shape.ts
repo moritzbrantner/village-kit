@@ -16,7 +16,9 @@ export function tidy(ring: readonly Point[], hole = false): Point[] {
   r = r.filter((p, i) => { const a = r[(i + r.length - 1) % r.length], b = r[(i + 1) % r.length]; return Math.abs((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0])) > 1e-6; });
   return area(r) < 0 !== hole ? r : r.reverse();
 }
-export const rings = (shape: Shape): Point[][] => shape.flatMap((p) => p.map((r, i) => tidy(r.slice(0, -1) as Point[], i > 0)));
+/** A ring without the repeated first point that the clipping library adds. */
+const opened = (r: Ring) => (r.length > 1 && near(r[0] as Point, r[r.length - 1] as Point, 1e-12) ? r.slice(0, -1) : r) as Point[];
+export const rings = (shape: Shape): Point[][] => shape.flatMap((p) => p.map((r, i) => tidy(opened(r), i > 0)));
 export const union = (list: readonly Point[][]): Shape => list.length ? clip.union([list[0]], ...list.slice(1).map((r) => [r] as Polygon)) : [];
 export const outOf = (a: Point, b: Point): Point => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
 export const inside = (ring: readonly Point[], x: number, z: number) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [a, b] = ring[i], [d, e] = ring[j]; if (b > z !== e > z && x < ((d - a) * (z - b)) / (e - b) + a) c = !c; } return c; };
@@ -60,7 +62,7 @@ export function cut(poly: Point[], a: number, b: number, c: number): Point[] {
 /** Triangles of a shape with holes. */
 export function triangles(shape: Shape): Point[][] {
   return shape.flatMap((polygon) => {
-    const loops = polygon.map((r) => tidy(r.slice(0, -1) as Point[]).map(([x, y]) => new Vector2(x, y))).filter((l) => l.length > 2);
+    const loops = polygon.map((r) => tidy(opened(r)).map(([x, y]) => new Vector2(x, y))).filter((l) => l.length > 2);
     if (!loops.length) return [];
     const all = loops.flat();
     return ShapeUtils.triangulateShape(loops[0], loops.slice(1)).map((t) => t.map((i) => [all[i].x, all[i].y] as Point));

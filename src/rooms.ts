@@ -45,7 +45,7 @@ export function wallsOf(p: HousePlan): Wall[] {
     }
     for (const { from, to, range, roof } of pieces) {
       const q = (u: number): Point => [a[0] + d[0] * u, a[1] + d[1] * u], pa = q(from), pb = q(to), l = to - from;
-      walls.push({ id: `w${s}.${walls.length}`, storey: s, range: range.id, a: pa, b: pb, out, length: l, y0: s * p.storey, roof, top: roof ? profile(p, pa, pb, dormer) : [[0, (s + 1) * p.storey], [l, (s + 1) * p.storey]], openings: [] });
+      walls.push({ id: `w${s}.${walls.length}`, storey: s, range: range.id, a: pa, b: pb, out, length: l, y0: s * p.storey, roof, top: roof ? profile(p, pa, pb, (r) => dormer(r) || r.kind === "tower" && r.id !== range.id) : [[0, (s + 1) * p.storey], [l, (s + 1) * p.storey]], openings: [] });
     }
   }
   return walls;
@@ -159,7 +159,7 @@ export function layout(p: HousePlan, style: Style, seed: number | string, use: H
   function windows() {
     let n = 0;
     const size: Record<Style["build"], [number, number, number]> = { frame: [1.0, 1.05, 0.95], stone: [0.95, 1.1, 0.9], log: [0.85, 0.95, 0.95], brick: [1.0, 1.55, 0.95] };
-    const [w0, h0, sill0] = church ? [0.85, 2.3, 1.7] : size[style.build], arch = church ? 0.42 : style.build === "brick" ? 0.16 : 0;
+    const [w0, h0, sill0] = church ? [0.85, 2.0, 1.55] : size[style.build], arch = church ? 0.42 : style.build === "brick" ? 0.16 : 0;
     for (const w of walls) {
       const range = p.ranges[w.range], gable = w.roof && w.top.length > 2;
       for (const q of on(w.storey)) {

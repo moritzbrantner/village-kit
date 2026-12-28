@@ -180,9 +180,9 @@ export function frameOf(l: Layout, list: Patch[] = patches(l.plan), folds: Edge[
       const corner = i === 0 || i === all.length - 2;
       if (corner && b - a > 0.5 || (i % 5 === 2 && w.storey && b - a > 0.6)) {
         const flip = i > all.length / 2, [u0, u1] = flip ? [b - 0.05, a + 0.05] : [a + 0.05, b - 0.05];
-        f.add({ id: `${w.id}.brace${i}`, kind: "brace", storey: w.storey, wall: w.id, from: line(w, u1, bottom + 0.05), to: line(w, u0, head - 0.12), wide: 0.13, deep: 0.13, up: [w.out[0], 0, w.out[1]], seats: [seat(sill, line(w, u1, bottom))] });
+        f.add({ id: `${w.id}.brace${i}`, kind: "brace", storey: w.storey, wall: w.id, from: line(w, u1, bottom + 0.05), to: line(w, u0, head - 0.12), wide: 0.13, deep: 0.165, up: [w.out[0], 0, w.out[1]], seats: [seat(sill, line(w, u1, bottom))] });
         first = false;
-      } else f.add({ id: `${w.id}.rail${i}`, kind: "rail", storey: w.storey, wall: w.id, from: line(w, a, (bottom + head) / 2), to: line(w, b, (bottom + head) / 2), wide: 0.13, deep: 0.13, seats: [seat(made[i], line(w, a, (bottom + head) / 2)), seat(made[i + 1], line(w, b, (bottom + head) / 2))] });
+      } else f.add({ id: `${w.id}.rail${i}`, kind: "rail", storey: w.storey, wall: w.id, from: line(w, a, (bottom + head) / 2), to: line(w, b, (bottom + head) / 2), wide: 0.165, deep: 0.13, seats: [seat(made[i], line(w, a, (bottom + head) / 2)), seat(made[i + 1], line(w, b, (bottom + head) / 2))] });
     }
     void first;
     if (w.roof) gable(w, plate, top);
@@ -259,7 +259,8 @@ export function frameOf(l: Layout, list: Patch[] = patches(l.plan), folds: Edge[
       const n = Math.max(1, Math.round((hi - lo + 2 * inset) / (nave ? 2.4 : JOISTS))), stair = l.stairs.find((q) => q.from.startsWith(`${s}.${r.id}.`)), flue = l.hearths.filter((h) => h.range === r.id);
       const next = r.walls[s + 1];
       for (let i = 0; i <= n; i++) {
-        const a = lo - inset + ((hi - lo + 2 * inset) * i) / n;
+        // Under a hipped roof the last ones lie a little further in, below the slope.
+        const a = lo - inset + ((hi - lo + 2 * inset) * i) / n + (r.kind === "tower" && loft ? (i ? (i === n ? -0.1 : 0) : 0.1) : 0);
         // Joists reach out under a storey that stands forward.
         let e0 = c0, e1 = c1;
         if (next) { const o = next.map((c) => (x ? c[1] : c[0])), w0 = Math.min(...o) + 0.02, w1 = Math.max(...o) - 0.02; if (w0 < c0 - 0.2) e0 = w0; if (w1 > c1 + 0.2) e1 = w1; }

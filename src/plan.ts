@@ -109,8 +109,9 @@ function finish(r: Omit<Range, "planes" | "cover" | "walls" | "top"> & { walls?:
   return { ...r, planes, cover, top, walls: r.walls ?? [] };
 }
 /** A range that is flush with the end of its host must not hang its eaves out in front of the host's gable. */
-function flush(r: Range, top: Rect): Range {
-  const l = top.length / 2, w = top.span / 2, beyond = [1, -1].map((e) => [place(top, e * l, -w), place(top, e * l, w), place(top, e * (l + 9), w), place(top, e * (l + 9), -w)]);
+function flush(r: Range, top: Rect, verge: number): Range {
+  // Behind a coped gable the tiles stop short of the wall's face, on both roofs alike.
+  const l = top.length / 2 + Math.min(0, verge), w = top.span / 2, beyond = [1, -1].map((e) => [place(top, e * l, -w), place(top, e * l, w), place(top, e * (l + 9), w), place(top, e * (l + 9), -w)]);
   const left = clip.difference([r.cover], ...beyond.map((b) => [b] as [Point[]]));
   if (left.length === 1) r.cover = rings(left)[0];
   else if (left.length) r.cover = rings(left).sort((a, b) => Math.abs(area(b)) - Math.abs(area(a)))[0];
@@ -156,7 +157,7 @@ export function plan(options: PlanOptions): HousePlan {
     const own = levels * storey, room = h.ridge - own - 0.02, slope = Math.min(pitch, room / (wide / 2));
     const top = r;
     const made = (finish({ ...r, id, storeys: levels, pitch: slope, ends: ["joined", end], host, kind: "range", eave: own, ridge: own + (wide / 2) * slope, walls: Array.from({ length: levels }, (_, s) => corners(r)) }, eaves, verge, top));
-    ranges.push(onSide ? flush(made, h.top) : made);
+    ranges.push(onSide ? flush(made, h.top, verge) : made);
   });
   if (options.tower) addTower();
   addDormers();
@@ -218,5 +219,5 @@ export function profile(p: HousePlan, a: Point, b: Point, skip?: (r: Range) => b
   for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) { const u = (lines[j].n - lines[i].n) / (lines[i].m - lines[j].m); if (u > 1e-4 && u < l - 1e-4) us.add(u); }
   const inward = 1e-4, nx = dz * inward, nz = -dx * inward;
   const points = [...us].sort((x, y) => x - y).map((u) => [u, p.roof(a[0] + dx * Math.min(l - 1e-5, Math.max(1e-5, u)) + nx, a[1] + dz * Math.min(l - 1e-5, Math.max(1e-5, u)) + nz, skip)] as Point);
-  return points.filter(([u, y], i) => { const o = points[i - 1], q = points[i + 1]; return !o || !q || Math.abs(o[1] + ((q[1] - o[1]) * (u - o[0])) / (q[0] - o[0]) - y) > 1e-4; });
+  return points.filter(([u, y], i) => { const o = points[i - 1], q = points[i + 1]; return !o || !q || Math.abs(o[1] + ((q[1] - o[1]) * (u - o[0])) / (q[0] - o[0]) - y) > 2e-3; });
 }
