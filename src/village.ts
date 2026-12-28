@@ -122,10 +122,12 @@ export function village(style: Style, options: VillageOptions = {}): Village {
       const before = row[i - 1], after = row[i + 1], a = before && s0 - before.s1 < 9 ? (before.s1 + s0) / 2 : s0 - 2.6, b = after && after.s0 - s1 < 9 ? (s1 + after.s0) / 2 : s1 + 2.6, own = Math.max(...lot.foot.map((p) => Math.abs(toPath(f.line, ...p)))) - f.off;
       // As deep as there is room for.
       const quad = (deep: number): Point[] => [spot(a, base), spot(b, base), spot(b, base + deep), spot(a, base + deep)];
+      // Room to walk past the house on each side.
+      const clear = (q: Point[]) => [[q[0], q[3]], [q[1], q[2]]].map((edge) => Math.min(...lot.foot.map((p) => toPath(edge, ...p))));
       let deep = own + 11;
       const bad = (q: Point[]) => q.some((p) => wet(...p)) || lots.some((o) => o !== lot && overlap(q, o.foot, 0.4)) || lots.some((o) => o !== lot && o.plot && overlap(shrink(q), shrink(o.plot))) || ways.some((w) => w.line.some((p) => inside(q, ...p))) || onWay(shrink(q, 0.94), 0.3) || square.some((p) => inside(q, ...p));
       while (deep > own + 1.5 && bad(quad(deep))) deep -= 1;
-      if (deep <= own + 1.5 || area2(quad(deep)) < 60 || Math.max(s0 - a, b - s1) < 1.2 || lot.foot.slice(0, 2).some((p) => !inside(quad(deep), ...p))) { prior = undefined; return; }
+      if (deep <= own + 1.5 || area2(quad(deep)) < 60 || Math.max(s0 - a, b - s1) < 1.2 || lot.foot.slice(0, 2).some((p) => !inside(quad(deep), ...p)) || Math.max(...clear(quad(deep))) < 0.95) { prior = undefined; return; }
       lot.plot = quad(deep);
       const [p0, p1, p2, p3] = lot.plot, shared = prior && Math.abs(prior.s - a) < 0.01 ? prior.deep : 0;
       // One line: from the left corner of the house, round the back, to the right corner.
@@ -134,9 +136,9 @@ export function village(style: Style, options: VillageOptions = {}): Village {
       if (shared < deep - 0.5) put(shared ? [spot(a, base + shared), p3] : [p0, p3]);
       put([p1, p2]);
       put(lineBack);
-      const roomL = s0 - 0.12 - a, roomR = b - s1 - 0.12, gateLeft = roomL > roomR, gate = (len: number): Gap[] => (len > 1.25 ? [{ at: len / 2, wide: Math.min(1.1, len - 0.2) }] : [{ at: len / 2, wide: len }]);
-      if (roomL > 0.3) { const line = [side(a), side(s0 - 0.12)]; put(line, gateLeft ? gate(lengthOf(line)) : []); }
-      if (roomR > 0.3) { const line = [side(s1 + 0.12), side(b)]; put(line, gateLeft ? [] : gate(lengthOf(line))); }
+      const roomL = s0 - 0.12 - a, roomR = b - s1 - 0.12, [clearL, clearR] = clear(lot.plot), gateLeft = clearL > clearR, gate = (len: number, right: boolean): Gap[] => { const w = Math.min(1.1, len - 0.05), u = Math.min(len - w / 2, 0.15 + w / 2); return [{ at: right ? len - u : u, wide: w }]; };
+      if (roomL > 0.3) { const line = [side(a), side(s0 - 0.12)]; put(line, gateLeft ? gate(lengthOf(line), false) : []); }
+      if (roomR > 0.3) { const line = [side(s1 + 0.12), side(b)]; put(line, gateLeft ? [] : gate(lengthOf(line), true)); }
       void left;
       prior = { s: b, deep };
     });
@@ -150,10 +152,22 @@ const shrink = (q: Point[], k = 0.9): Point[] => { const c: Point = [q.reduce((n
 
 /** Metres to the nearest edge of a way: negative on it. */
 export const toWay = (v: Pick<Village, "ways">, x: number, z: number) => v.ways.reduce((n, w) => Math.min(n, toPath(w.line, x, z) - w.half), Infinity);
-/** Whether a body of some radius can stand at a place: outside of houses, fences and water. */
+/** Walls and fences near each place, sorted into squares of four metres, so that a question about one spot is quick. */
+type Near = Map<number, { walls: Point[][]; bays: [Point, Point][] }>;
+const sorted = new WeakMap<Village, Near>(), CELL = 4, cellOf = (x: number, z: number) => Math.floor(x / CELL) * 4096 + Math.floor(z / CELL);
+function near(v: Village): Near {
+  const old = sorted.get(v);
+  if (old) return old;
+  const cells: Near = new Map(), put = (ring: Point[], add: (c: { walls: Point[][]; bays: [Point, Point][] }) => void) => { const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]); for (let x = Math.floor((Math.min(...xs) - 2.5) / CELL); x * CELL <= Math.max(...xs) + 2.5; x++) for (let z = Math.floor((Math.min(...zs) - 2.5) / CELL); z * CELL <= Math.max(...zs) + 2.5; z++) { const k = x * 4096 + z; let c = cells.get(k); if (!c) cells.set(k, c = { walls: [], bays: [] }); add(c); } };
+  for (const l of v.lots) for (const q of l.layout.plan.ranges) if (q.walls[0]) { const ring = q.walls[0].map((p) => toWorld(l.at, l.turn, p)); put(ring, (c) => c.walls.push(ring)); }
+  for (const f of v.fences) for (const b of f.bays) put([b.a.at, b.b.at], (c) => c.bays.push([b.a.at, b.b.at]));
+  sorted.set(v, cells);
+  return cells;
+}
+/** Whether a body of some radius, up to two metres, can stand at a place: outside of houses, fences and water. */
 export function free(v: Village, x: number, z: number, room = 0.3): boolean {
-  if (v.lots.some((l) => { const [a, b] = toLocal(l.at, l.turn, x, z); return l.layout.plan.ranges.some((q) => q.walls[0] && (inside(q.walls[0], a, b) || toRing(q.walls[0], a, b) < room)); })) return false;
-  if (v.fences.some((f) => f.bays.some((b) => { const d = Math.min(Math.abs(b.a.at[0] - x), Math.abs(b.b.at[0] - x)); return d < 5 && toPath([b.a.at, b.b.at], x, z) < room; }))) return false;
+  const here = near(v).get(cellOf(x, z));
+  if (here?.walls.some((w) => inside(w, x, z) || toRing(w, x, z) < room) || here?.bays.some((b) => toPath(b, x, z) < room)) return false;
   if (v.river && v.river.distance(x, z) < v.river.half) return v.bridges.some((b) => { const l = b.length, t = ((x - b.a[0]) * (b.b[0] - b.a[0]) + (z - b.a[1]) * (b.b[1] - b.a[1])) / l; return t > -0.5 && t < l + 0.5 && toPath([b.a, b.b], x, z) < b.wide / 2 - 0.35 - room; });
   return true;
 }
