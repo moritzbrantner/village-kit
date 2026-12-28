@@ -61,7 +61,7 @@ export class Batch {
     let up = options.up ?? (Math.abs(along[1]) > 0.92 ? [1, 0, 0] as V3 : [0, 1, 0] as V3);
     const right = unit(cross(along, up));
     up = unit(cross(right, along));
-    const bevel = this.detail > 1 ? options.bevel ?? Math.min(wide, deep) * 0.1 : 0, shift = [r(), r()], s = this.span[role];
+    const bevel = this.detail > 1 ? Math.min(options.bevel ?? Infinity, Math.min(wide, deep) * (options.bevel === undefined ? 0.1 : 0.3)) : 0, shift = [r(), r()], s = this.span[role];
     const n = rough && this.detail > 1 ? Math.max(1, Math.min(5, Math.ceil(length / 0.9))) : 1, w = wide / 2, d = deep / 2;
     const section: Point2[] = bevel ? [[w, -d + bevel], [w, d - bevel], [w - bevel, d], [-w + bevel, d], [-w, d - bevel], [-w, -d + bevel], [-w + bevel, -d], [w - bevel, -d]] : [[w, -d], [w, d], [-w, d], [-w, -d]];
     const ring = Array.from({ length: n + 1 }, (_, j) => {
