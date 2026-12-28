@@ -98,7 +98,10 @@ export function layout(p: HousePlan, style: Style, seed: number | string, use: H
       let best: { q: Room; lo: number; hi: number } | undefined;
       for (const q of on(s)) if (q.range === host) { const lo = Math.max(x ? mine.z0 : mine.x0, x ? q.z0 : q.x0), hi = Math.min(x ? mine.z1 : mine.x1, x ? q.z1 : q.x1); if (hi - lo > (best ? best.hi - best.lo : 0.95)) best = { q, lo, hi }; }
       if (!best) continue;
-      const beyond = x ? mine.x0 + mine.x1 > best.q.x0 + best.q.x1 : mine.z0 + mine.z1 > best.q.z0 + best.q.z1, u = (best.lo + best.hi) / 2, c = x ? (beyond ? mine.x0 - t / 2 : mine.x1 + t / 2) : beyond ? mine.z0 - t / 2 : mine.z1 + t / 2;
+      const beyond = x ? mine.x0 + mine.x1 > best.q.x0 + best.q.x1 : mine.z0 + mine.z1 > best.q.z0 + best.q.z1, half = door / 2 + 0.06, centre = (best.lo + best.hi) / 2, c = x ? (beyond ? mine.x0 - t / 2 : mine.x1 + t / 2) : beyond ? mine.z0 - t / 2 : mine.z1 + t / 2;
+      // The beam of a deep wing ends on a post in the middle of this wall. The door goes beside it.
+      const own = on(0).find((q) => q.range === range.id) ?? mine, post = range.kind !== "lean" && !church && range.span - 2 * t > 3.2 ? (x ? own.z0 + own.z1 : own.x0 + own.x1) / 2 : NaN, { lo, hi } = best;
+      const u = Math.abs(centre - post) < half + 0.1 ? [post - half - 0.1, post + half + 0.1].filter((k) => k - half > lo && k + half < hi).sort((v, k) => Math.abs(v - centre) - Math.abs(k - centre))[0] ?? centre : centre;
       const a: Point = x ? [c, mine.z0] : [mine.x0, c], b: Point = x ? [c, mine.z1] : [mine.x1, c];
       partitions.push({ storey: s, range: range.id, a, b, door: { u: u - (x ? mine.z0 : mine.x0), wide: door } });
       links.push({ from: best.q.id, to: mine.id, kind: "door", at: x ? [c, s * p.storey, u] : [u, s * p.storey, c], along: x ? [0, 1] : [1, 0], wide: door });

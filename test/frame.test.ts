@@ -26,3 +26,15 @@ test("no timber bends past its strength, and none is lifted harder than a peg ho
     if (use > 1 || force < -10_000) expect(`${name}: ${m.id} at ${use.toFixed(2)} with ${force.toFixed(0)} N`).toBe("");
   }
 });
+test("no post stands in the way through an inner door", () => {
+  let doors = 0;
+  for (const { name, layout: l, frame } of frames) for (const q of l.links) {
+    if (q.kind === "stair") continue;
+    doors++;
+    for (const m of frame.members.values()) for (let t = 0; t <= 1; t += 0.05) {
+      const [x, y, z] = vec.add(m.from, vec.sub(m.to, m.from), t), high = y - q.at[1];
+      if (high > 0.3 && high < 1.8 && Math.hypot(x - q.at[0], z - q.at[2]) < q.wide / 2 - 0.02) expect(`${name}: ${m.id} between ${q.from} and ${q.to}`).toBe("");
+    }
+  }
+  expect(doors).toBeGreaterThan(300);
+});

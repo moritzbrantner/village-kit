@@ -51,7 +51,7 @@ export function drawVillage(v: Village, finish: Finish, { near = [], fine = 26, 
   }
   const paint = v.style.paints, wear = 0.35, batch = new Map<number, Batch>(), of = (p: Point) => { const d = detailAt(p); let b = batch.get(d); if (!b) batch.set(d, b = new Batch(`fences/${d}`, v.style, Math.max(1, d))); return b; };
   for (const [i, f] of v.fences.entries()) {
-    const look = { tint: blend(paint[i % 5 === 0 ? 1 : 4] ?? [1, 1, 1], [0.9, 0.88, 0.82], 0.75) as Tint, wear }, b = of(f.posts[0].at);
+    const look = { tint: blend(paint[i % 5 === 0 ? 1 : 4] ?? [1, 1, 1], [0.9, 0.88, 0.82], 0.75) as Tint, wear, far: detailAt(f.posts[0].at) === 0 }, b = of(f.posts[0].at);
     drawFence(b, f, v.ground, look);
     for (const g of f.gates) { const leaf = new Batch(`gate/${i}`, v.style, 1), open = 0.9; gateLeaf(leaf, g, f.kind, look); const o = leaf.build(finish); o.position.set(g.left.at[0], v.ground(...g.left.at), g.left.at[1]); o.rotation.y = i % 3 ? 0 : open; parts.push(o); }
   }

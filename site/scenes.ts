@@ -59,8 +59,8 @@ const plot: ShowScene = {
   async build(stage, v) {
     const s = style(String(v.style)), shop = await shopOf(stage, s.id), church = v.use === "church", storeys = church ? 1 : n(v, "storeys");
     const o: HouseOptions = { shape: v.shape as Shapes, width: n(v, "width"), depth: n(v, "depth"), storeys, dormers: storeys > 1 || church ? 0 : 2, wear: n(v, "wear"), use: v.use as HouseUse, seed: n(v, "seed") };
-    const h = house(s, shop.finish, o), view = seen(n(v, "lift") ? { position: [6.5, 11.5 + storeys * 1.4, 13.5], target: [0.2, 0.6 + Math.max(0, storeys - n(v, "lift")) * 1.6, -0.3], fov: 40 } : { position: [10.5, 4.4, 16.5], target: [0.3, 2.6 + (storeys - 1) * 0.7, 0], fov: 40 }), object = new THREE.Group();
-    object.add(h.object, await onLand(stage, s, h, [view.position[0], view.position[2]], 4));
+    const h = house(s, shop.finish, o), view = seen(n(v, "lift") ? { position: [6.5, 11.5 + storeys * 1.4, 13.5], target: [0.2, 0.6 + Math.max(0, storeys - n(v, "lift")) * 1.6, -0.3], fov: 40 } : church ? { position: [15, 3.6, 24], target: [-0.6, 5.4, 0], fov: 42 } : { position: [10.5, 4.4, 16.5], target: [0.3, 2.6 + (storeys - 1) * 0.7, 0], fov: 40 }), object = new THREE.Group();
+    object.add(h.object, await onLand(stage, s, h, [view.position[0], view.position[2]], 4, n(v, "lift") ? 0 : undefined));
     const set = (q: Values) => { shop.hour.value = n(q, "hour"); h.open(n(q, "door")); const parts = h.object.children.filter((c) => c.name === "roof" || c.name.startsWith("storey-")).reverse(); parts.forEach((c, i) => { c.visible = i >= n(q, "lift") || i === parts.length - 1; }); };
     set(v);
     return { object, set, camera: view, facts: () => ({ Rooms: h.layout.rooms.length, Windows: h.layout.walls.reduce((k, w) => k + w.openings.filter((q) => q.kind === "window").length, 0), Timbers: h.frame.members.size }) };
